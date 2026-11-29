@@ -1,0 +1,68 @@
+import { redirect } from "next/navigation";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import MarketplacePlatform from "@/components/MarketplacePlatform";
+import type { UserProfile } from "@/types/marketplace";
+
+export default async function DashboardPage() {
+  const supabase = await createServerSupabaseClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data: profileData } = await supabase
+    .from("profiles")
+    .select("id, role, full_name, email, company_name, kyb_verified, webhook_secret")
+    .eq("id", user.id)
+    .single();
+
+  const profile: UserProfile = profileData || {
+    id: user.id,
+    role: "seller",
+    full_name: user.email || "User",
+    email: user.email || "",
+    company_name: null,
+    kyb_verified: false,
+  };
+
+  async function signOut() {
+    "use server";
+    const sb = await createServerSupabaseClient();
+    await sb.auth.signOut();
+    redirect("/login");
+  }
+
+  return (
+    <div>
+      <div className="bg-slate-950 text-slate-300 text-xs border-b border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <span>
+              Signed in as{" "}
+              <strong className="text-white">{profile.full_name}</strong>
+              {profile.company_name ? ` (${profile.company_name})` : ""}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-blue-900/60 text-blue-300 font-semibold uppercase tracking-wide">
+              Role: {profile.role}
+            </span>
+          </div>
+
+          <form action={signOut}>
+            <button
+              type="submit"
+              className="text-slate-400 hover:text-white font-medium underline"
+            >
+              Sign Out
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <MarketplacePlatform currentUser={profile} />
+    </div>
+  );
+}

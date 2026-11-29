@@ -1,0 +1,871 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import {
+  Building2,
+  Store,
+  ShoppingBag,
+  Truck,
+  CheckCircle2,
+  CreditCard,
+  Landmark,
+  Globe,
+  Plus,
+  Check,
+  ArrowRight,
+  Package,
+  RefreshCw,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import type {
+  UserRole,
+  UserProfile,
+  Product,
+  Order,
+  PaymentMethodType,
+  ShipmentStatus,
+} from "@/types/marketplace";
+
+const DEMO_PRODUCTS: Product[] = [
+  {
+    id: "prod-1",
+    wholesalerId: "wh-101",
+    wholesalerName: "Apex Global Electronics Ltd",
+    erpSource: "SAP S/4HANA Sync",
+    sku: "APX-ANC-900",
+    title: "Studio ANC Wireless Headphones",
+    category: "Audio & Tech",
+    wholesalePrice: 68.0,
+    msrp: 149.0,
+    stock: 420,
+    originWarehouse: "Birmingham Hub #2",
+    logisticsPartner: "DHL Express / Shippo",
+    imageUrl: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&q=80",
+  },
+  {
+    id: "prod-2",
+    wholesalerId: "wh-102",
+    wholesalerName: "Nordic Home & Roasters",
+    erpSource: "Shopify Plus Wholesale API",
+    sku: "NRD-ESP-44",
+    title: "Barista Pro Espresso Machine",
+    category: "Kitchen Appliances",
+    wholesalePrice: 185.0,
+    msrp: 340.0,
+    stock: 95,
+    originWarehouse: "Rotterdam Port Bonded",
+    logisticsPartner: "FedEx Freight / Shippo",
+    imageUrl: "https://images.unsplash.com/photo-1517668808822-9ebb02f2a0e6?w=600&q=80",
+  },
+  {
+    id: "prod-3",
+    wholesalerId: "wh-101",
+    wholesalerName: "Apex Global Electronics Ltd",
+    erpSource: "SAP S/4HANA Sync",
+    sku: "APX-PWR-20K",
+    title: "GaN 100W Solar & PD Power Bank",
+    category: "Mobile Power",
+    wholesalePrice: 29.0,
+    msrp: 69.0,
+    stock: 1150,
+    originWarehouse: "Birmingham Hub #2",
+    logisticsPartner: "Royal Mail Tracked 24",
+    imageUrl: "https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?w=600&q=80",
+  },
+];
+
+interface Props {
+  currentUser?: UserProfile;
+}
+
+export default function MarketplacePlatform({ currentUser }: Props) {
+  const supabase = createClient();
+  const initialRole: UserRole =
+    currentUser?.role && currentUser.role !== "admin"
+      ? currentUser.role
+      : "seller";
+
+  const [role, setRole] = useState<UserRole>(initialRole);
+  const [products, setProducts] = useState<Product[]>(DEMO_PRODUCTS);
+  const [showcaseIds, setShowcaseIds] = useState<string[]>(["prod-1", "prod-2"]);
+  const [retailPrices, setRetailPrices] = useState<Record<string, number>>({
+    "prod-1": 119.0,
+    "prod-2": 279.0,
+    "prod-3": 54.0,
+  });
+
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("bank_transfer");
+  const [address, setAddress] = useState({
+    fullName: currentUser?.full_name || "Sarah Jenkins",
+    email: currentUser?.email || "sarah.j@example.co.uk",
+    phone: "+44 7700 900077",
+    street1: "42 High Street, Wednesbury",
+    city: "West Midlands",
+    postalCode: "WS10 7HQ",
+    countryCode: "GB",
+  });
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [dbConnected, setDbConnected] = useState(false);
+
+  // Wholesaler quick-add form
+  const [newTitle, setNewTitle] = useState("");
+  const [newWholesalePrice, setNewWholesalePrice] = useState("");
+  const [newMsrp, setNewMsrp] = useState("");
+
+  // Load live products from Supabase if available
+  useEffect(() => {
+    async function loadLiveProducts() {
+      const { data, error } = await supabase
+        .from("products")
+        .select("*, profiles(company_name, full_name)")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false });
+
+      if (!error && data) {
+        setDbConnected(true);
+        if (data.length > 0) {
+          const mapped: Product[] = data.map((row: any) => ({
+            id: row.id,
+            wholesalerId: row.wholesaler_id,
+            wholesalerName:
+              row.profiles?.company_name ||
+              row.profiles?.full_name ||
+              "Verified Wholesaler",
+            erpSource: row.erp_source,
+            sku: row.sku,
+            title: row.title,
+            category: row.category,
+            wholesalePrice: Number(row.wholesale_price),
+            msrp: Number(row.msrp),
+            stock: row.stock,
+            originWarehouse: row.origin_warehouse,
+            logisticsPartner: row.default_logistics_partner,
+            imageUrl:
+              row.image_url ||
+              "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&q=80",
+          }));
+          setProducts(mapped);
+          setShowcaseIds(mapped.map((m) => m.id));
+        }
+      }
+    }
+    loadLiveProducts();
+  }, [supabase]);
+
+  const toggleShowcase = async (productId: string) => {
+    const isCurrentlyFeatured = showcaseIds.includes(productId);
+    setShowcaseIds((prev) =>
+      isCurrentlyFeatured
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId]
+    );
+
+    if (dbConnected && currentUser?.id && !productId.startsWith("prod-")) {
+      if (isCurrentlyFeatured) {
+        await supabase
+          .from("seller_storefronts")
+          .delete()
+          .eq("seller_id", currentUser.id)
+          .eq("product_id", productId);
+      } else {
+        await supabase.from("seller_storefronts").upsert({
+          seller_id: currentUser.id,
+          product_id: productId,
+          retail_price: retailPrices[productId] || 99.0,
+          featured: true,
+        });
+      }
+    }
+  };
+
+  const handleAddWholesaleProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle || !newWholesalePrice || !newMsrp) return;
+    const wPrice = parseFloat(newWholesalePrice);
+    const mPrice = parseFloat(newMsrp);
+    const sku = `SKU-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    let createdId = `prod-${Date.now()}`;
+
+    if (dbConnected && currentUser?.id) {
+      const { data: inserted } = await supabase
+        .from("products")
+        .insert({
+          wholesaler_id: currentUser.id,
+          sku,
+          title: newTitle,
+          wholesale_price: wPrice,
+          msrp: mPrice,
+          stock: 250,
+          origin_warehouse: "Birmingham Hub #2",
+          default_logistics_partner: "Shippo Multi-Carrier",
+          image_url:
+            "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&q=80",
+        })
+        .select()
+        .single();
+
+      if (inserted) {
+        createdId = inserted.id;
+      }
+    }
+
+    const created: Product = {
+      id: createdId,
+      wholesalerId: currentUser?.id || "wh-101",
+      wholesalerName:
+        currentUser?.company_name || currentUser?.full_name || "Apex Global Electronics Ltd",
+      erpSource: "Direct Portal / REST API",
+      sku,
+      title: newTitle,
+      category: "Wholesale Direct",
+      wholesalePrice: wPrice,
+      msrp: mPrice,
+      stock: 250,
+      originWarehouse: "Birmingham Hub #2",
+      logisticsPartner: "Shippo Multi-Carrier",
+      imageUrl: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&q=80",
+    };
+    setProducts([created, ...products]);
+    setRetailPrices((prev) => ({
+      ...prev,
+      [created.id]: Math.round((wPrice + mPrice) / 2),
+    }));
+    setNewTitle("");
+    setNewWholesalePrice("");
+    setNewMsrp("");
+  };
+
+  const handleCompleteCheckout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedProduct) return;
+    setIsProcessing(true);
+
+    const retailPrice = retailPrices[selectedProduct.id] || selectedProduct.msrp;
+
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: selectedProduct.id.startsWith("prod-") ? null : selectedProduct.id,
+          wholesalerId: selectedProduct.wholesalerId.startsWith("wh-")
+            ? null
+            : selectedProduct.wholesalerId,
+          sellerId: currentUser?.id || null,
+          productTitle: selectedProduct.title,
+          quantity: 1,
+          retailPrice,
+          wholesalePrice: selectedProduct.wholesalePrice,
+          paymentMethod,
+          deliveryAddress: address,
+          carrier: selectedProduct.logisticsPartner,
+        }),
+      });
+      const data = await res.json();
+
+      const providerLabels: Record<PaymentMethodType, string> = {
+        bank_transfer: "Open Banking / Direct Bank Rail",
+        remittance: "Wise Cross-Border Remittance",
+        card: "Stripe Connect Split Card",
+      };
+
+      const newOrder: Order = {
+        id: data.order?.id || `ord-${Date.now()}`,
+        orderNumber:
+          data.order?.order_number || `SB-${Math.floor(10000 + Math.random() * 90000)}`,
+        productId: selectedProduct.id,
+        productTitle: selectedProduct.title,
+        quantity: 1,
+        totalAmount: retailPrice,
+        wholesaleCut: selectedProduct.wholesalePrice,
+        sellerMargin: Number(
+          (retailPrice - selectedProduct.wholesalePrice - retailPrice * 0.05).toFixed(2)
+        ),
+        platformFee: Number((retailPrice * 0.05).toFixed(2)),
+        paymentMethod,
+        paymentProvider: providerLabels[paymentMethod],
+        paymentStatus: "paid",
+        deliveryAddress: address,
+        carrier: selectedProduct.logisticsPartner,
+        trackingNumber: data.trackingNumber || `SHP-${Date.now().toString().slice(-6)}`,
+        shipmentStatus: "label_generated",
+        createdAt: new Date().toLocaleTimeString(),
+      };
+
+      setOrders([newOrder, ...orders]);
+      setSelectedProduct(null);
+      setRole("logistics");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const advanceShipment = async (orderId: string, trackingNumber: string) => {
+    const flow: ShipmentStatus[] = [
+      "pending_dispatch",
+      "label_generated",
+      "in_transit",
+      "out_for_delivery",
+      "delivered",
+    ];
+
+    let nextStatus: ShipmentStatus = "in_transit";
+
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== orderId) return o;
+        const nextIdx = Math.min(flow.indexOf(o.shipmentStatus) + 1, flow.length - 1);
+        nextStatus = flow[nextIdx];
+        return { ...o, shipmentStatus: nextStatus };
+      })
+    );
+
+    if (dbConnected && !orderId.startsWith("ord-")) {
+      await supabase
+        .from("shipments")
+        .update({ status: nextStatus })
+        .eq("tracking_number", trackingNumber);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-lg">
+              SB
+            </div>
+            <div>
+              <span className="font-bold text-lg tracking-tight">SupplyBridge</span>
+              <span
+                className={`hidden sm:inline-block ml-2 text-xs px-2 py-0.5 rounded-full ${
+                  dbConnected
+                    ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                    : "bg-slate-800 text-blue-300"
+                }`}
+              >
+                {dbConnected ? "Supabase Live Sync" : "B2B2C Payment & Logistics Rail"}
+              </span>
+            </div>
+          </div>
+
+          <nav className="flex items-center gap-1 bg-slate-800 p-1 rounded-xl overflow-x-auto">
+            {(
+              [
+                { id: "wholesaler", label: "1. Wholesaler ERP", icon: Building2 },
+                { id: "seller", label: "2. Seller Showcase", icon: Store },
+                { id: "customer", label: "3. Buyer Checkout", icon: ShoppingBag },
+                { id: "logistics", label: "4. Logistics & Splits", icon: Truck },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = role === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setRole(tab.id)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap ${
+                    active
+                      ? "bg-blue-600 text-white shadow"
+                      : "text-slate-300 hover:text-white hover:bg-slate-700/60"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {role === "wholesaler" && (
+          <div className="space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+              <div>
+                <h1 className="text-2xl font-bold text-slate-900">
+                  Wholesaler Supply & ERP Bridge
+                </h1>
+                <p className="text-slate-600 text-sm mt-1">
+                  Connected to existing supplier warehouse APIs, bank settlement rails, and pre-linked courier networks.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">
+                <RefreshCw className="w-4 h-4" />
+                ERP & Shippo Webhooks Active
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleAddWholesaleProduct}
+              className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-4 gap-4 items-end"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Product Title
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g., Smart Industrial Sensor"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Wholesale Price (£)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="45.00"
+                  value={newWholesalePrice}
+                  onChange={(e) => setNewWholesalePrice(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Suggested Retail MSRP (£)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="99.00"
+                  value={newMsrp}
+                  onChange={(e) => setNewMsrp(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg text-sm flex items-center justify-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                Publish to Seller Network
+              </button>
+            </form>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {products.map((p) => (
+                <div
+                  key={p.id}
+                  className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm"
+                >
+                  <img
+                    src={p.imageUrl}
+                    alt={p.title}
+                    className="w-full h-44 object-cover"
+                  />
+                  <div className="p-5 space-y-3">
+                    <div className="flex items-center justify-between text-xs text-slate-500">
+                      <span className="font-mono">{p.sku}</span>
+                      <span className="bg-slate-100 px-2 py-0.5 rounded">{p.erpSource}</span>
+                    </div>
+                    <h3 className="font-bold text-slate-900">{p.title}</h3>
+                    <div className="flex items-baseline justify-between pt-2 border-t border-slate-100">
+                      <div>
+                        <span className="text-xs text-slate-500 block">Wholesale Cost</span>
+                        <span className="text-lg font-bold text-blue-600">
+                          £{p.wholesalePrice.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-xs text-slate-500 block">MSRP</span>
+                        <span className="text-sm font-semibold text-slate-700">
+                          £{p.msrp.toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-xs text-slate-500 flex items-center justify-between pt-1">
+                      <span>Warehouse: {p.originWarehouse}</span>
+                      <span>Stock: {p.stock}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {role === "seller" && (
+          <div className="space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+              <div>
+                <h1 className="text-2xl font-bold text-slate-900">
+                  Seller Storefront Curation
+                </h1>
+                <p className="text-slate-600 text-sm mt-1">
+                  Select discounted wholesaler products to feature in your storefront and set your retail margin.
+                </p>
+              </div>
+              <button
+                onClick={() => setRole("customer")}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 self-start"
+              >
+                Preview Live Storefront ({showcaseIds.length} items)
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {products.map((p) => {
+                const isSelected = showcaseIds.includes(p.id);
+                const sellerPrice = retailPrices[p.id] || p.msrp;
+                const netMargin = (
+                  sellerPrice -
+                  p.wholesalePrice -
+                  sellerPrice * 0.05
+                ).toFixed(2);
+
+                return (
+                  <div
+                    key={p.id}
+                    className={`bg-white rounded-2xl border-2 transition overflow-hidden shadow-sm ${
+                      isSelected ? "border-blue-600" : "border-slate-200"
+                    }`}
+                  >
+                    <img
+                      src={p.imageUrl}
+                      alt={p.title}
+                      className="w-full h-44 object-cover"
+                    />
+                    <div className="p-5 space-y-4">
+                      <div>
+                        <span className="text-xs font-medium text-blue-600">
+                          {p.wholesalerName}
+                        </span>
+                        <h3 className="font-bold text-slate-900 mt-0.5">{p.title}</h3>
+                      </div>
+
+                      <div className="bg-slate-50 p-3 rounded-xl space-y-2 text-sm">
+                        <div className="flex justify-between text-slate-600">
+                          <span>Wholesale Cost:</span>
+                          <span className="font-semibold">£{p.wholesalePrice.toFixed(2)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600">Your Retail Price (£):</span>
+                          <input
+                            type="number"
+                            step="0.50"
+                            value={sellerPrice}
+                            onChange={(e) =>
+                              setRetailPrices({
+                                ...retailPrices,
+                                [p.id]: parseFloat(e.target.value) || p.wholesalePrice,
+                              })
+                            }
+                            className="w-24 text-right font-bold border border-slate-300 rounded px-2 py-1 bg-white"
+                          />
+                        </div>
+                        <div className="flex justify-between text-emerald-700 font-semibold pt-1 border-t border-slate-200">
+                          <span>Your Net Profit:</span>
+                          <span>£{netMargin}</span>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => toggleShowcase(p.id)}
+                        className={`w-full py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition ${
+                          isSelected
+                            ? "bg-emerald-600 text-white"
+                            : "bg-slate-900 hover:bg-slate-800 text-white"
+                        }`}
+                      >
+                        {isSelected ? (
+                          <>
+                            <Check className="w-4 h-4" /> Featured in Your Store
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-4 h-4" /> Add to My Showcase
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {role === "customer" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 space-y-6">
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <h1 className="text-2xl font-bold text-slate-900">
+                  Curated Seller Storefront
+                </h1>
+                <p className="text-slate-600 text-sm mt-1">
+                  Select an item for instant checkout with bank rails, remittance, or card and direct supplier dispatch.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                {products
+                  .filter((p) => showcaseIds.includes(p.id))
+                  .map((p) => {
+                    const price = retailPrices[p.id] || p.msrp;
+                    return (
+                      <div
+                        key={p.id}
+                        className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col"
+                      >
+                        <img
+                          src={p.imageUrl}
+                          alt={p.title}
+                          className="w-full h-48 object-cover"
+                        />
+                        <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                          <div>
+                            <span className="text-xs bg-emerald-50 text-emerald-700 font-semibold px-2.5 py-1 rounded-full">
+                              Save £{(p.msrp - price).toFixed(2)} off MSRP
+                            </span>
+                            <h3 className="font-bold text-lg text-slate-900 mt-2">
+                              {p.title}
+                            </h3>
+                            <p className="text-xs text-slate-500 mt-1">
+                              Dispatched via {p.logisticsPartner}
+                            </p>
+                          </div>
+
+                          <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                            <div>
+                              <span className="text-xs text-slate-400 line-through block">
+                                £{p.msrp.toFixed(2)}
+                              </span>
+                              <span className="text-xl font-bold text-slate-900">
+                                £{price.toFixed(2)}
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => setSelectedProduct(p)}
+                              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold"
+                            >
+                              Buy Now
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-fit sticky top-24">
+              <h2 className="font-bold text-lg text-slate-900 mb-4">
+                One-Click Checkout & Delivery
+              </h2>
+              {!selectedProduct ? (
+                <div className="text-center py-12 text-slate-500 text-sm border-2 border-dashed border-slate-200 rounded-xl">
+                  Click <strong>Buy Now</strong> on any product to configure delivery address and payment rail.
+                </div>
+              ) : (
+                <form onSubmit={handleCompleteCheckout} className="space-y-4">
+                  <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 flex justify-between items-center">
+                    <div>
+                      <p className="font-semibold text-sm text-slate-900">
+                        {selectedProduct.title}
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        Carrier: {selectedProduct.logisticsPartner}
+                      </p>
+                    </div>
+                    <span className="font-bold text-blue-700">
+                      £{(retailPrices[selectedProduct.id] || selectedProduct.msrp).toFixed(2)}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Delivery Address
+                    </label>
+                    <input
+                      type="text"
+                      value={address.fullName}
+                      onChange={(e) => setAddress({ ...address, fullName: e.target.value })}
+                      placeholder="Recipient Full Name"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      required
+                    />
+                    <input
+                      type="text"
+                      value={address.street1}
+                      onChange={(e) => setAddress({ ...address, street1: e.target.value })}
+                      placeholder="Street Address"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      required
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={address.city}
+                        onChange={(e) => setAddress({ ...address, city: e.target.value })}
+                        placeholder="City"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                        required
+                      />
+                      <input
+                        type="text"
+                        value={address.postalCode}
+                        onChange={(e) =>
+                          setAddress({ ...address, postalCode: e.target.value })
+                        }
+                        placeholder="Postcode"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Payment & Settlement Rail
+                    </label>
+                    {[
+                      {
+                        id: "bank_transfer",
+                        label: "Direct Bank Link (Open Banking)",
+                        icon: Landmark,
+                      },
+                      {
+                        id: "remittance",
+                        label: "Money Remittance (Wise Rail)",
+                        icon: Globe,
+                      },
+                      {
+                        id: "card",
+                        label: "Debit / Credit Card (Stripe Connect)",
+                        icon: CreditCard,
+                      },
+                    ].map((opt) => {
+                      const Icon = opt.icon;
+                      return (
+                        <button
+                          type="button"
+                          key={opt.id}
+                          onClick={() => setPaymentMethod(opt.id as PaymentMethodType)}
+                          className={`w-full flex items-center gap-2.5 p-2.5 rounded-xl border text-left text-xs font-medium transition ${
+                            paymentMethod === opt.id
+                              ? "border-blue-600 bg-blue-50 text-blue-900"
+                              : "border-slate-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 text-blue-600 shrink-0" />
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isProcessing}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    {isProcessing ? "Routing Split Payment & Label..." : "Confirm & Pay Now"}
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
+
+        {role === "logistics" && (
+          <div className="space-y-6">
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+              <h1 className="text-2xl font-bold text-slate-900">
+                Logistics Dispatch & Automated Split Ledger
+              </h1>
+              <p className="text-slate-600 text-sm mt-1">
+                Live view of customer orders routed to wholesaler fulfillment hubs and automatic multi-party payment splits.
+              </p>
+            </div>
+
+            {orders.length === 0 ? (
+              <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-3">
+                <Package className="w-10 h-10 text-slate-400 mx-auto" />
+                <p className="text-slate-600 font-medium">No live orders yet.</p>
+                <button
+                  onClick={() => setRole("customer")}
+                  className="text-blue-600 text-sm font-semibold hover:underline"
+                >
+                  Go to Buyer Checkout to place a test order →
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {orders.map((ord) => (
+                  <div
+                    key={ord.id}
+                    className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 lg:grid-cols-4 gap-6 items-center"
+                  >
+                    <div>
+                      <span className="text-xs font-mono font-bold text-blue-600">
+                        {ord.orderNumber}
+                      </span>
+                      <h3 className="font-bold text-slate-900">{ord.productTitle}</h3>
+                      <p className="text-xs text-slate-500 mt-1">
+                        To: {ord.deliveryAddress.fullName}, {ord.deliveryAddress.street1},{" "}
+                        {ord.deliveryAddress.postalCode}
+                      </p>
+                    </div>
+
+                    <div className="bg-slate-50 p-3 rounded-xl text-xs space-y-1">
+                      <p className="font-semibold text-slate-700">{ord.paymentProvider}</p>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Wholesaler Payout:</span>
+                        <span className="font-bold text-slate-900">
+                          £{ord.wholesaleCut.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-emerald-700">
+                        <span>Seller Margin:</span>
+                        <span className="font-bold">£{ord.sellerMargin.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between text-blue-700">
+                        <span>Platform Fee (5%):</span>
+                        <span className="font-bold">£{ord.platformFee.toFixed(2)}</span>
+                      </div>
+                    </div>
+
+                    <div className="text-xs space-y-1">
+                      <span className="text-slate-500 block">Carrier & Waybill</span>
+                      <span className="font-semibold text-slate-900 block">{ord.carrier}</span>
+                      <span className="font-mono bg-slate-100 px-2 py-0.5 rounded inline-block">
+                        {ord.trackingNumber}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-2">
+                      <span className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-amber-100 text-amber-800">
+                        {ord.shipmentStatus.replace(/_/g, " ")}
+                      </span>
+                      <button
+                        onClick={() => advanceShipment(ord.id, ord.trackingNumber)}
+                        className="text-xs bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg font-medium"
+                      >
+                        Advance Tracking Status
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

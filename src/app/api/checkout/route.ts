@@ -1,0 +1,179 @@
+import { NextRequest, NextResponse } from "next/server";
+import Stripe from "stripe";
+import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/supabase/server";
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_placeholder", {
+  apiVersion: "2024-10-28.acacia" as any,
+});
+
+export async function POST(req: NextRequest) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const body = await req.json();
+    const {
+      productId,
+      wholesalerId,
+      sellerId,
+      productTitle,
+      quantity = 1,
+      retailPrice,
+      wholesalePrice,
+      paymentMethod,
+      deliveryAddress,
+      carrier = "Shippo Multi-Carrier",
+    } = body;
+
+    const totalAmount = Number((retailPrice * quantity).toFixed(2));
+    const wholesaleCut = Number((wholesalePrice * quantity).toFixed(2));
+    const platformFeePercent = Number(process.env.PLATFORM_FEE_PERCENT || 5);
+    const platformFee = Number((totalAmount * (platformFeePercent / 100)).toFixed(2));
+    const sellerMargin = Number((totalAmount - wholesaleCut - platformFee).toFixed(2));
+
+    const totalAmountCents = Math.round(totalAmount * 100);
+    const wholesaleCutCents = Math.round(wholesaleCut * 100);
+    const sellerMarginCents = Math.round(sellerMargin * 100);
+
+    // 1. Create Shippo Shipment when live/test key is provided
+    let trackingNumber = `TRK-${Math.floor(100000 + Math.random() * 900000)}`;
+    let shippoShipmentId: string | null = null;
+
+    if (process.env.SHIPPO_API_KEY && !process.env.SHIPPO_API_KEY.includes("...")) {
+      const shippoRes = await fetch("https://api.goshippo.com/shipments/", {
+        method: "POST",
+        headers: {
+          Authorization: `ShippoToken ${process.env.SHIPPO_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          address_from: {
+            name: "Wholesale Dispatch Hub",
+            street1: "Unit 4 Industrial Estate",
+            city: "Birmingham",
+            zip: "B1 1AA",
+            country: "GB",
+          },
+          address_to: {
+            name: deliveryAddress.fullName,
+            street1: deliveryAddress.street1,
+            city: deliveryAddress.city,
+            zip: deliveryAddress.postalCode,
+            country: deliveryAddress.countryCode || "GB",
+          },
+          parcels: [
+            {
+              length: "25",
+              width: "20",
+              height: "15",
+              distance_unit: "cm",
+              weight: "2",
+              mass_unit: "kg",
+            },
+          ],
+          async: false,
+        }),
+      });
+      if (shippoRes.ok) {
+        const shipmentData = await shippoRes.json();
+        shippoShipmentId = shipmentData.object_id || null;
+        trackingNumber = shipmentData.object_id || trackingNumber;
+      }
+    }
+
+    // 2. Create Stripe PaymentIntent
+    const transferGroup = `ORD_${Date.now()}`;
+    let paymentIntentId: string | null = null;
+    let clientSecret: string | null = null;
+
+    if (process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_SECRET_KEY.includes("...")) {
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: totalAmountCents,
+        currency: "gbp",
+        payment_method_types:
+          paymentMethod === "bank_transfer" ? ["customer_balance"] : ["card"],
+        transfer_group: transferGroup,
+        metadata: {
+          productTitle,
+          quantity: String(quantity),
+          wholesaleCutCents: String(wholesaleCutCents),
+          sellerMarginCents: String(sellerMarginCents),
+          trackingNumber,
+        },
+      });
+      paymentIntentId = paymentIntent.id;
+      clientSecret = paymentIntent.client_secret;
+    }
+
+    // 3. Persist Order & Shipment to Supabase when authenticated and service role key is set
+    let savedOrder = null;
+    if (
+      user &&
+      productId &&
+      wholesalerId &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY &&
+      !process.env.SUPABASE_SERVICE_ROLE_KEY.includes("your-supabase")
+    ) {
+      const adminSupabase = createAdminSupabaseClient();
+      const providerLabels: Record<string, string> = {
+        bank_transfer: "Open Banking / Direct Bank Rail",
+        remittance: "Wise Cross-Border Remittance",
+        card: "Stripe Connect Split Card",
+      };
+
+      const { data: orderRow, error: orderError } = await adminSupabase
+        .from("orders")
+        .insert({
+          customer_id: user.id,
+          seller_id: sellerId || user.id,
+          wholesaler_id: wholesalerId,
+          product_id: productId,
+          quantity,
+          total_amount: totalAmount,
+          wholesale_cut: wholesaleCut,
+          seller_margin: sellerMargin,
+          platform_fee: platformFee,
+          payment_method: paymentMethod,
+          payment_provider: providerLabels[paymentMethod] || "Stripe Connect",
+          payment_status: "paid",
+          stripe_payment_intent_id: paymentIntentId,
+          transfer_group: transferGroup,
+          shipping_address: deliveryAddress,
+        })
+        .select()
+        .single();
+
+      if (!orderError && orderRow) {
+        savedOrder = orderRow;
+        await adminSupabase.from("shipments").insert({
+          order_id: orderRow.id,
+          carrier,
+          shippo_shipment_id: shippoShipmentId,
+          tracking_number: trackingNumber,
+          status: "label_generated",
+        });
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      order: savedOrder,
+      transferGroup,
+      trackingNumber,
+      clientSecret,
+      splitBreakdown: {
+        total: totalAmount,
+        wholesalerPayout: wholesaleCut,
+        sellerMargin,
+        platformFee,
+      },
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { success: false, error: error.message || "Checkout initialization failed" },
+      { status: 500 }
+    );
+  }
+}
