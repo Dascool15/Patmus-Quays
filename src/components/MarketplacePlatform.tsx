@@ -102,6 +102,22 @@ export default function MarketplacePlatform({ currentUser }: Props) {
       setConnectingStripe(false);
     }
   }
+  const [connectingStripe, setConnectingStripe] = useState(false);
+
+  async function handleStripeConnect() {
+    setConnectingStripe(true);
+    try {
+      const res = await fetch("/api/stripe/onboard", { method: "POST" });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        alert(data.error || "Unable to start Stripe Connect onboarding.");
+      }
+    } finally {
+      setConnectingStripe(false);
+    }
+  }
   const [products, setProducts] = useState<Product[]>(DEMO_PRODUCTS);
   const [showcaseIds, setShowcaseIds] = useState<string[]>(["prod-1", "prod-2"]);
   const [retailPrices, setRetailPrices] = useState<Record<string, number>>({
@@ -401,6 +417,17 @@ export default function MarketplacePlatform({ currentUser }: Props) {
             </div>
           </div>
 
+          <div className="flex items-center gap-3">
+            {(currentUser?.role === "wholesaler" || currentUser?.role === "seller" || currentUser?.role === "admin") && (
+              <button
+                onClick={handleStripeConnect}
+                disabled={connectingStripe}
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition disabled:opacity-60"
+              >
+                <Landmark className="w-3.5 h-3.5" />
+                {connectingStripe ? "Connecting..." : "Connect Stripe Payouts"}
+              </button>
+            )}
           <div className="flex items-center gap-3">
             {(currentUser?.role === "wholesaler" || currentUser?.role === "seller" || currentUser?.role === "admin") && (
               <button
