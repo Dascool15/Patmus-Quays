@@ -79,7 +79,22 @@ export async function POST(req: NextRequest) {
       if (shippoRes.ok) {
         const shipmentData = await shippoRes.json();
         shippoShipmentId = shipmentData.object_id || null;
-        trackingNumber = shipmentData.object_id || trackingNumber;
+        const rates = Array.isArray(shipmentData.rates) ? shipmentData.rates : [];
+        const rate = rates.find((r: any) => r.attributes?.includes("CHEAPEST")) || rates[0];
+        if (rate?.object_id) {
+          const txRes = await fetch("https://api.goshippo.com/transactions/", {
+            method: "POST",
+            headers: {
+              Authorization: `ShippoToken ${process.env.SHIPPO_API_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ rate: rate.object_id, label_file_type: "PDF", async: false }),
+          });
+          if (txRes.ok) {
+            const tx = await txRes.json();
+            if (tx.tracking_number) trackingNumber = tx.tracking_number;
+          }
+        }
       }
     }
 
