@@ -107,15 +107,17 @@ export async function POST(req: NextRequest) {
       clientSecret = paymentIntent.client_secret;
     }
 
-    // 3. Persist Order & Shipment to Supabase when authenticated and service role key is set
+    // 3. Persist Order & Shipment to Supabase with explicit diagnostics
     let savedOrder = null;
-    if (
-      user &&
-      productId &&
-      wholesalerId &&
-      process.env.SUPABASE_SERVICE_ROLE_KEY &&
-      !process.env.SUPABASE_SERVICE_ROLE_KEY.includes("your-supabase")
-    ) {
+    let dbDebug: string | null = null;
+
+    if (!user) {
+      dbDebug = "Not authenticated on server";
+    } else if (!productId || !wholesalerId) {
+      dbDebug = `Missing IDs (productId=${productId}, wholesalerId=${wholesalerId})`;
+    } else if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      dbDebug = "Missing SUPABASE_SERVICE_ROLE_KEY";
+    } else {
       const adminSupabase = createAdminSupabaseClient();
       const providerLabels: Record<string, string> = {
         bank_transfer: "Open Banking / Direct Bank Rail",
@@ -145,21 +147,29 @@ export async function POST(req: NextRequest) {
         .select()
         .single();
 
-      if (!orderError && orderRow) {
+      if (orderError) {
+        console.error("Order insert failed:", orderError);
+        dbDebug = `orders insert error: ${orderError.message}`;
+      } else if (orderRow) {
         savedOrder = orderRow;
-        await adminSupabase.from("shipments").insert({
+        const { error: shipError } = await adminSupabase.from("shipments").insert({
           order_id: orderRow.id,
           carrier,
           shippo_shipment_id: shippoShipmentId,
           tracking_number: trackingNumber,
           status: "label_generated",
         });
+        if (shipError) {
+          console.error("Shipment insert failed:", shipError);
+          dbDebug = `shipments insert error: ${shipError.message}`;
+        }
       }
     }
 
     return NextResponse.json({
       success: true,
       order: savedOrder,
+      dbDebug,
       transferGroup,
       trackingNumber,
       clientSecret,
