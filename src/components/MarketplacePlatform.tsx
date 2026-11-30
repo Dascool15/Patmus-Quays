@@ -114,45 +114,77 @@ export default function MarketplacePlatform({ currentUser }: Props) {
   const [newWholesalePrice, setNewWholesalePrice] = useState("");
   const [newMsrp, setNewMsrp] = useState("");
 
-  // Load live products from Supabase if available
+  // Load live products, orders, and shipments from Supabase
   useEffect(() => {
-    async function loadLiveProducts() {
+    async function loadLiveWorkspace() {
       const { data, error } = await supabase
         .from("products")
-        .select("*, profiles(company_name, full_name)")
+        .select("*")
         .eq("is_active", true)
         .order("created_at", { ascending: false });
 
-      if (!error && data) {
-        setDbConnected(true);
-        if (data.length > 0) {
-          const mapped: Product[] = data.map((row: any) => ({
-            id: row.id,
-            wholesalerId: row.wholesaler_id,
-            wholesalerName:
-              row.profiles?.company_name ||
-              row.profiles?.full_name ||
-              "Verified Wholesaler",
-            erpSource: row.erp_source,
-            sku: row.sku,
-            title: row.title,
-            category: row.category,
-            wholesalePrice: Number(row.wholesale_price),
-            msrp: Number(row.msrp),
-            stock: row.stock,
-            originWarehouse: row.origin_warehouse,
-            logisticsPartner: row.default_logistics_partner,
-            imageUrl:
-              row.image_url ||
-              "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&q=80",
-          }));
-          setProducts(mapped);
-          setShowcaseIds(mapped.map((m) => m.id));
-        }
+      if (error) {
+        console.error("Supabase products load error:", error.message);
+        return;
+      }
+
+      setDbConnected(true);
+      if (data && data.length > 0) {
+        const mapped: Product[] = data.map((row: any) => ({
+          id: row.id,
+          wholesalerId: row.wholesaler_id,
+          wholesalerName: "Verified Wholesaler",
+          erpSource: row.erp_source || "Direct Portal",
+          sku: row.sku,
+          title: row.title,
+          category: row.category || "Wholesale Direct",
+          wholesalePrice: Number(row.wholesale_price),
+          msrp: Number(row.msrp),
+          stock: row.stock,
+          originWarehouse: row.origin_warehouse,
+          logisticsPartner: row.default_logistics_partner,
+          imageUrl:
+            row.image_url ||
+            "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&q=80",
+        }));
+        setProducts(mapped);
+        setShowcaseIds(mapped.map((m) => m.id));
+      }
+
+      const { data: orderRows } = await supabase
+        .from("orders")
+        .select("*, products(title), shipments(carrier, tracking_number, status)")
+        .order("created_at", { ascending: false });
+
+      if (orderRows && orderRows.length > 0) {
+        const mappedOrders: Order[] = orderRows.map((o: any) => {
+          const ship = Array.isArray(o.shipments) ? o.shipments[0] : o.shipments;
+          return {
+            id: o.id,
+            orderNumber: o.order_number,
+            productTitle: o.products?.title || "Wholesale Product",
+            quantity: o.quantity,
+            totalAmount: Number(o.total_amount),
+            wholesaleCut: Number(o.wholesale_cut),
+            sellerMargin: Number(o.seller_margin),
+            platformFee: Number(o.platform_fee),
+            paymentMethod: o.payment_method,
+            paymentProvider: o.payment_provider,
+            carrier: ship?.carrier || "Shippo Multi-Carrier",
+            trackingNumber: ship?.tracking_number || "TRK-PENDING",
+            shipmentStatus: (ship?.status || "label_generated") as ShipmentStatus,
+            customerEmail: o.shipping_address?.email || currentUser?.email || "",
+            shippingAddress: o.shipping_address
+              ? `${o.shipping_address.street1}, ${o.shipping_address.city}, ${o.shipping_address.postalCode}`
+              : "",
+            createdAt: o.created_at,
+          };
+        });
+        setOrders(mappedOrders);
       }
     }
-    loadLiveProducts();
-  }, [supabase]);
+    loadLiveWorkspace();
+  }, [supabase, currentUser?.email]);
 
   const toggleShowcase = async (productId: string) => {
     const isCurrentlyFeatured = showcaseIds.includes(productId);
