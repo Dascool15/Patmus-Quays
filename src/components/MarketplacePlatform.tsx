@@ -393,7 +393,13 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                 { id: "customer", label: "3. Buyer Checkout", icon: ShoppingBag },
                 { id: "logistics", label: "4. Logistics & Splits", icon: Truck },
               ] as const
-            ).map((tab) => {
+            )
+              .filter((tab) => {
+                const userRole = currentUser?.role || "customer";
+                if (userRole === "admin" || userRole === "logistics") return true;
+                return tab.id === userRole || tab.id === "logistics";
+              })
+              .map((tab) => {
               const Icon = tab.icon;
               const active = role === tab.id;
               return (
