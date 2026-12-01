@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import StripeCardCheckoutModal from "@/components/StripeCardCheckoutModal";
 import {
   Building2,
   Store,
@@ -87,6 +88,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
 
   const [role, setRole] = useState<UserRole>(initialRole);
   const [connectingStripe, setConnectingStripe] = useState(false);
+  const [activeStripeModal, setActiveStripeModal] = useState<{ clientSecret: string; orderNumber: string; amount: number } | null>(null);
 
   async function handleStripeConnect() {
     setConnectingStripe(true);
@@ -316,6 +318,13 @@ export default function MarketplacePlatform({ currentUser }: Props) {
         }),
       });
       const data = await res.json();
+      if (paymentMethod === "card" && data.clientSecret) {
+        setActiveStripeModal({
+          clientSecret: data.clientSecret,
+          orderNumber: data.order?.order_number || data.transferGroup || "SB-CARD",
+          amount: retailPrice,
+        });
+      }
 
       const providerLabels: Record<PaymentMethodType, string> = {
         bank_transfer: "Open Banking / Direct Bank Rail",
@@ -406,14 +415,26 @@ export default function MarketplacePlatform({ currentUser }: Props) {
 
           <div className="flex items-center gap-3">
             {(currentUser?.role === "wholesaler" || currentUser?.role === "seller" || currentUser?.role === "admin") && (
-              <button
-                onClick={handleStripeConnect}
-                disabled={connectingStripe}
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition disabled:opacity-60"
-              >
-                <Landmark className="w-3.5 h-3.5" />
-                {connectingStripe ? "Connecting..." : "Connect Stripe Payouts"}
-              </button>
+              currentUser?.stripe_connect_account_id ? (
+                <button
+                  onClick={handleStripeConnect}
+                  disabled={connectingStripe}
+                  title={currentUser.stripe_connect_account_id}
+                  className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-900/70 border border-emerald-600/60 text-emerald-200 hover:bg-emerald-800/80 transition"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  Stripe Payouts Active ({currentUser.stripe_connect_account_id.slice(0, 10)}...)
+                </button>
+              ) : (
+                <button
+                  onClick={handleStripeConnect}
+                  disabled={connectingStripe}
+                  className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition disabled:opacity-60"
+                >
+                  <Landmark className="w-3.5 h-3.5" />
+                  {connectingStripe ? "Connecting..." : "Connect Stripe Payouts"}
+                </button>
+              )
             )}
           <nav className="flex items-center gap-1 bg-slate-800 p-1 rounded-xl overflow-x-auto">
             {(
@@ -935,6 +956,17 @@ export default function MarketplacePlatform({ currentUser }: Props) {
           </div>
         )}
       </main>
-    </div>
+          {activeStripeModal && (
+        <StripeCardCheckoutModal
+          clientSecret={activeStripeModal.clientSecret}
+          orderNumber={activeStripeModal.orderNumber}
+          amount={activeStripeModal.amount}
+          onSuccess={() => {
+            setActiveStripeModal(null);
+          }}
+          onClose={() => setActiveStripeModal(null)}
+        />
+      )}
+</div>
   );
 }

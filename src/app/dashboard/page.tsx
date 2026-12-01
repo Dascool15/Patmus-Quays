@@ -16,7 +16,7 @@ export default async function DashboardPage() {
 
   const { data: profileData } = await supabase
     .from("profiles")
-    .select("id, role, full_name, email, company_name, kyb_verified, webhook_secret")
+    .select("id, role, full_name, email, company_name, kyb_verified, webhook_secret, stripe_connect_account_id")
     .eq("id", user.id)
     .single();
 

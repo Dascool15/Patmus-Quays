@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
           platform_fee: platformFee,
           payment_method: paymentMethod,
           payment_provider: providerLabels[paymentMethod] || "Stripe Connect",
-          payment_status: "paid",
+          payment_status: paymentMethod === "card" ? "pending_settlement" : "paid",
           stripe_payment_intent_id: paymentIntentId,
           transfer_group: transferGroup,
           shipping_address: deliveryAddress,

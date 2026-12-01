@@ -18,6 +18,7 @@ export interface UserProfile {
   company_name: string | null;
   kyb_verified: boolean;
   webhook_secret?: string;
+  stripe_connect_account_id?: string | null;
 }
 
 export interface Product {
