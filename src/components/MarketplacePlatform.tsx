@@ -443,12 +443,12 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                 { id: "wholesaler", label: "1. Wholesaler ERP", icon: Building2 },
                 { id: "seller", label: "2. Seller Showcase", icon: Store },
                 { id: "customer", label: "3. Buyer Checkout", icon: ShoppingBag },
-                { id: "logistics", label: "4. Logistics & Splits", icon: Truck },
+                { id: "logistics", label: (currentUser?.role || "customer") === "customer" ? "4. Order Tracking" : "4. Logistics & Splits", icon: Truck },
               ] as const
             )
               .filter((tab) => {
                 const userRole = currentUser?.role || "customer";
-                if (userRole === "admin" || userRole === "logistics") return true;
+                if (role === "admin" || role === "logistics") return true;
                 return tab.id === userRole || tab.id === "logistics";
               })
               .map((tab) => {
@@ -690,7 +690,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
           </div>
         )}
 
-        {role === "customer" && (
+        {(currentUser?.role || "customer") === "customer" && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-6">
               <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
@@ -915,20 +915,31 @@ export default function MarketplacePlatform({ currentUser }: Props) {
 
                     <div className="bg-slate-50 p-3 rounded-xl text-xs space-y-1">
                       <p className="font-semibold text-slate-700">{ord.paymentProvider}</p>
-                      <div className="flex justify-between text-slate-600">
-                        <span>Wholesaler Payout:</span>
-                        <span className="font-bold text-slate-900">
-                          £{ord.wholesaleCut.toFixed(2)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-emerald-700">
-                        <span>Seller Margin:</span>
-                        <span className="font-bold">£{ord.sellerMargin.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between text-blue-700">
-                        <span>Platform Fee (5%):</span>
-                        <span className="font-bold">£{ord.platformFee.toFixed(2)}</span>
-                      </div>
+                      {(currentUser?.role || "customer") === "customer" ? (
+                        <div className="flex justify-between text-slate-600">
+                          <span>Total Paid:</span>
+                          <span className="font-bold text-slate-900">
+                            £{(ord.wholesaleCut + ord.sellerMargin + ord.platformFee).toFixed(2)}
+                          </span>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex justify-between text-slate-600">
+                            <span>Wholesaler Payout:</span>
+                            <span className="font-bold text-slate-900">
+                              £{ord.wholesaleCut.toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-emerald-700">
+                            <span>Seller Margin:</span>
+                            <span className="font-bold">£{ord.sellerMargin.toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between text-blue-700">
+                            <span>Platform Fee (5%):</span>
+                            <span className="font-bold">£{ord.platformFee.toFixed(2)}</span>
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     <div className="text-xs space-y-1">
@@ -943,12 +954,14 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                       <span className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-amber-100 text-amber-800">
                         {ord.shipmentStatus.replace(/_/g, " ")}
                       </span>
-                      <button
-                        onClick={() => advanceShipment(ord.id, ord.trackingNumber)}
-                        className="text-xs bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg font-medium"
-                      >
-                        Advance Tracking Status
-                      </button>
+                      {(currentUser?.role || "customer") !== "customer" && (
+                        <button
+                          onClick={() => advanceShipment(ord.id, ord.trackingNumber)}
+                          className="text-xs bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg font-medium"
+                        >
+                          Advance Tracking Status
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
