@@ -29,7 +29,6 @@ export async function POST(req: NextRequest) {
         headers: {
           Authorization: `Bearer ${secretKey}`,
           "Content-Type": "application/json",
-          "Stripe-Version": "2025-04-30.preview",
         },
         body: JSON.stringify({
           display_name: profile?.company_name || profile?.full_name || "SupplyBridge Partner",
