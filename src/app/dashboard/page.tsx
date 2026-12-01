@@ -14,12 +14,21 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const adminSupabase = createAdminSupabaseClient();
-  const { data: profileData } = await adminSupabase
+  let { data: profileData } = await supabase
     .from("profiles")
-    .select("id, role, full_name, email, company_name, kyb_verified, webhook_secret, stripe_connect_account_id")
+    .select("*")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
+
+  if (!profileData) {
+    const adminSupabase = createAdminSupabaseClient();
+    const adminRes = await adminSupabase
+      .from("profiles")
+      .select("*")
+      .eq("id", user.id)
+      .maybeSingle();
+    profileData = adminRes.data;
+  }
 
   const profile: UserProfile = profileData || {
     id: user.id,
