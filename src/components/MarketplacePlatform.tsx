@@ -291,6 +291,168 @@ export default function MarketplacePlatform({ currentUser }: Props) {
     setNewMsrp("");
   };
 
+  const [csvImporting, setCsvImporting] = useState(false);
+  const [csvStatus, setCsvStatus] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  const handleDownloadSampleCsv = () => {
+    const sample = [
+      "sku,title,category,wholesale_price,msrp,stock,origin_warehouse,logistics_partner,image_url",
+      "TRD-GAN-140,140W GaN 4-Port Desktop Fast Charger,Consumer Electronics,32.50,69.99,420,Luton UK Hub,Royal Mail Tracked 24,https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=600&q=80",
+      "TRD-COF-09,Precision Burr Coffee Grinder Pro,Home & Kitchen,44.00,94.00,180,Birmingham Hub #2,DPD Next Day,https://images.unsplash.com/photo-1517668808822-9ebb02f2a0e6?w=600&q=80",
+      "TRD-LED-22,Smart Ambient RGB Desk Light Bar,Smart Home,19.00,44.99,650,Manchester Fulfillment,Evri Tracked 48,https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=600&q=80",
+      "TRD-PRT-04,Portable Thermal Label & Receipt Printer,Office & Creator Gear,24.50,54.99,310,Luton UK Hub,Royal Mail Tracked 24,https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=600&q=80"
+    ].join("\n");
+    const blob = new Blob([sample], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "supplybridge-trending-catalogue-template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCsvImporting(true);
+    setCsvStatus(null);
+
+    try {
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length < 2) throw new Error("CSV must include a header row and at least one product row.");
+
+      const parseRow = (line: string) => {
+        const cols: string[] = [];
+        let cur = "";
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            inQuotes = !inQuotes;
+          } else if (ch === "," && !inQuotes) {
+            cols.push(cur.trim());
+            cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+        cols.push(cur.trim());
+        return cols;
+      };
+
+      const headers = parseRow(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+      const idx = (names: string[]) => headers.findIndex((h) => names.includes(h));
+
+      const iSku = idx(["sku", "item_code", "code"]);
+      const iTitle = idx(["title", "name", "product_title", "product_name"]);
+      const iCat = idx(["category", "department"]);
+      const iWPrice = idx(["wholesale_price", "wholesale", "cost", "trade_price"]);
+      const iMsrp = idx(["msrp", "retail_price", "rrp", "price"]);
+      const iStock = idx(["stock", "qty", "quantity", "inventory"]);
+      const iWh = idx(["origin_warehouse", "warehouse", "location"]);
+      const iCarrier = idx(["logistics_partner", "carrier", "shipping"]);
+      const iImg = idx(["image_url", "image", "photo"]);
+
+      if (iTitle === -1 || iWPrice === -1 || iMsrp === -1) {
+        throw new Error("CSV requires columns: title, wholesale_price, and msrp.");
+      }
+
+      const defaultImg = "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&q=80";
+      const parsedItems = lines.slice(1).map((line, rIdx) => {
+        const c = parseRow(line);
+        const wPrice = parseFloat(c[iWPrice]?.replace(/[^0-9.]/g, "") || "0");
+        const mPrice = parseFloat(c[iMsrp]?.replace(/[^0-9.]/g, "") || "0");
+        const title = c[iTitle] || `Imported SKU #${rIdx + 1}`;
+        const sku = (iSku !== -1 && c[iSku]) || `CSV-${Date.now().toString().slice(-4)}-${rIdx + 1}`;
+        const stock = iStock !== -1 ? parseInt(c[iStock] || "100", 10) || 100 : 100;
+        const warehouse = (iWh !== -1 && c[iWh]) || "Birmingham Hub #2";
+        const carrier = (iCarrier !== -1 && c[iCarrier]) || "Shippo Multi-Carrier";
+        const category = (iCat !== -1 && c[iCat]) || "Trending Catalogue";
+        const imageUrl = (iImg !== -1 && c[iImg]?.startsWith("http")) ? c[iImg] : defaultImg;
+
+        return { sku, title, category, wPrice, mPrice, stock, warehouse, carrier, imageUrl };
+      }).filter((item) => item.wPrice > 0 && item.mPrice > item.wPrice);
+
+      if (parsedItems.length === 0) {
+        throw new Error("No valid rows found where msrp > wholesale_price.");
+      }
+
+      let createdProducts: Product[] = [];
+
+      if (dbConnected && currentUser?.id) {
+        const dbPayload = parsedItems.map((item) => ({
+          wholesaler_id: currentUser.id,
+          sku: item.sku,
+          title: item.title,
+          wholesale_price: item.wPrice,
+          msrp: item.mPrice,
+          stock: item.stock,
+          origin_warehouse: item.warehouse,
+          default_logistics_partner: item.carrier,
+          image_url: item.imageUrl,
+        }));
+
+        const { data: insertedRows, error: insertErr } = await supabase
+          .from("products")
+          .insert(dbPayload)
+          .select();
+
+        if (insertErr) throw new Error(insertErr.message);
+
+        createdProducts = (insertedRows || []).map((row: any, idx: number) => ({
+          id: row.id,
+          wholesalerId: row.wholesaler_id,
+          wholesalerName: currentUser?.company_name || currentUser?.full_name || "Patmus Quays Wholesale",
+          erpSource: "CSV Bulk Catalogue Feed",
+          sku: row.sku,
+          title: row.title,
+          category: parsedItems[idx]?.category || "Trending Catalogue",
+          wholesalePrice: Number(row.wholesale_price),
+          msrp: Number(row.msrp),
+          stock: Number(row.stock),
+          originWarehouse: row.origin_warehouse || "Birmingham Hub #2",
+          logisticsPartner: row.default_logistics_partner || "Shippo Multi-Carrier",
+          imageUrl: row.image_url || defaultImg,
+        }));
+      } else {
+        createdProducts = parsedItems.map((item, idx) => ({
+          id: `csv-${Date.now()}-${idx}`,
+          wholesalerId: currentUser?.id || "wh-101",
+          wholesalerName: currentUser?.company_name || currentUser?.full_name || "Patmus Quays Wholesale",
+          erpSource: "CSV Bulk Catalogue Feed",
+          sku: item.sku,
+          title: item.title,
+          category: item.category,
+          wholesalePrice: item.wPrice,
+          msrp: item.mPrice,
+          stock: item.stock,
+          originWarehouse: item.warehouse,
+          logisticsPartner: item.carrier,
+          imageUrl: item.imageUrl,
+        }));
+      }
+
+      setProducts((prev) => [...createdProducts, ...prev]);
+      setRetailPrices((prev) => {
+        const next = { ...prev };
+        createdProducts.forEach((p) => {
+          next[p.id] = Math.round((p.wholesalePrice + p.msrp) / 2);
+        });
+        return next;
+      });
+      setCsvStatus({
+        type: "ok",
+        text: `Imported ${createdProducts.length} trending SKUs into live catalogue & Seller Showcase.`,
+      });
+    } catch (err: any) {
+      setCsvStatus({ type: "err", text: err.message || "Failed to parse CSV file." });
+    } finally {
+      setCsvImporting(false);
+      e.target.value = "";
+    }
+  };
+
   const handleCompleteCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProduct) return;
@@ -545,6 +707,44 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                 Publish to Seller Network
               </button>
             </form>
+
+            <div className="bg-slate-900 text-white p-5 rounded-2xl border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-600/30 text-blue-300 border border-blue-500/40">
+                    Bulk Feed Ingestion
+                  </span>
+                  <h2 className="text-base font-bold">1-Click CSV Trending Catalogue Importer</h2>
+                </div>
+                <p className="text-xs text-slate-300 mt-1">
+                  Upload supplier trade sheets (<code className="text-blue-300">sku, title, category, wholesale_price, msrp, stock, origin_warehouse, logistics_partner, image_url</code>) with automatic margin &amp; 8% take-rate validation.
+                </p>
+                {csvStatus && (
+                  <p className={`text-xs font-medium mt-2 ${csvStatus.type === "ok" ? "text-emerald-400" : "text-rose-400"}`}>
+                    {csvStatus.text}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleDownloadSampleCsv}
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+                >
+                  Download Trending CSV Template
+                </button>
+                <label className="cursor-pointer px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+                  {csvImporting ? "Importing SKUs..." : "Upload Supplier CSV"}
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={handleCsvUpload}
+                    disabled={csvImporting}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {products.map((p) => (
