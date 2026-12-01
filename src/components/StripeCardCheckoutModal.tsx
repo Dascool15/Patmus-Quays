@@ -56,7 +56,7 @@ function CardPaymentForm({ orderNumber, amount, onSuccess, onClose }: CardFormPr
         <span className="font-bold text-slate-900 text-sm">£{amount.toFixed(2)}</span>
       </div>
 
-      <PaymentElement />
+      <PaymentElement onLoadError={(e) => setErrorMessage(e.error?.message || "Stripe Elements failed to load. Ensure NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY matches the same Stripe account as STRIPE_SECRET_KEY.")} />
 
       {errorMessage && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
