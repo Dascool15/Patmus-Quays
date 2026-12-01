@@ -88,7 +88,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
 
   const [role, setRole] = useState<UserRole>(initialRole);
   const [connectingStripe, setConnectingStripe] = useState(false);
-  const [activeStripeModal, setActiveStripeModal] = useState<{ clientSecret: string; orderNumber: string; amount: number } | null>(null);
+  const [activeStripeModal, setActiveStripeModal] = useState<{ clientSecret: string; publishableKey?: string | null; orderNumber: string; amount: number } | null>(null);
 
   async function handleStripeConnect() {
     setConnectingStripe(true);
@@ -321,6 +321,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
       if (paymentMethod === "card" && data.clientSecret) {
         setActiveStripeModal({
           clientSecret: data.clientSecret,
+          publishableKey: data.publishableKey,
           orderNumber: data.order?.order_number || data.transferGroup || "SB-CARD",
           amount: retailPrice,
         });
@@ -959,6 +960,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
           {activeStripeModal && (
         <StripeCardCheckoutModal
           clientSecret={activeStripeModal.clientSecret}
+          publishableKey={activeStripeModal.publishableKey}
           orderNumber={activeStripeModal.orderNumber}
           amount={activeStripeModal.amount}
           onSuccess={() => {

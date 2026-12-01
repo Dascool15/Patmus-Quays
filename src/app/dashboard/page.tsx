@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/supabase/server";
 import MarketplacePlatform from "@/components/MarketplacePlatform";
 import type { UserProfile } from "@/types/marketplace";
 
@@ -14,7 +14,8 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const { data: profileData } = await supabase
+  const adminSupabase = createAdminSupabaseClient();
+  const { data: profileData } = await adminSupabase
     .from("profiles")
     .select("id, role, full_name, email, company_name, kyb_verified, webhook_secret, stripe_connect_account_id")
     .eq("id", user.id)

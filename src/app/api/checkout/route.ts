@@ -188,6 +188,7 @@ export async function POST(req: NextRequest) {
       transferGroup,
       trackingNumber,
       clientSecret,
+      publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.STRIPE_PUBLISHABLE_KEY || null,
       splitBreakdown: {
         total: totalAmount,
         wholesalerPayout: wholesaleCut,

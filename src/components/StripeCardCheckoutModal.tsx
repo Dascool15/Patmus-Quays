@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { loadStripe } from "@stripe/stripe-js";
 import {
   Elements,
@@ -9,9 +9,6 @@ import {
   useElements,
 } from "@stripe/react-stripe-js";
 import { ShieldCheck, X, Lock } from "lucide-react";
-
-const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "";
-const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
 
 interface CardFormProps {
   orderNumber: string;
@@ -91,6 +88,7 @@ function CardPaymentForm({ orderNumber, amount, onSuccess, onClose }: CardFormPr
 
 interface ModalProps {
   clientSecret: string;
+  publishableKey?: string | null;
   orderNumber: string;
   amount: number;
   onSuccess: () => void;
@@ -99,11 +97,20 @@ interface ModalProps {
 
 export default function StripeCardCheckoutModal({
   clientSecret,
+  publishableKey,
   orderNumber,
   amount,
   onSuccess,
   onClose,
 }: ModalProps) {
+  const resolvedKey =
+    publishableKey || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "";
+
+  const stripePromise = useMemo(
+    () => (resolvedKey ? loadStripe(resolvedKey) : null),
+    [resolvedKey]
+  );
+
   if (!stripePromise) {
     return (
       <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
@@ -115,7 +122,7 @@ export default function StripeCardCheckoutModal({
             </button>
           </div>
           <p className="text-xs text-slate-600">
-            Add <code>NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY</code> (<code>pk_test_...</code>) to Vercel Environment Variables and redeploy to render Stripe Elements.
+            Add <code>NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY</code> (<code>pk_test_...</code>) to Vercel Environment Variables on the <code>patmus-quays</code> project and redeploy.
           </p>
         </div>
       </div>
