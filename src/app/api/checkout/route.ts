@@ -27,19 +27,11 @@ export async function POST(req: NextRequest) {
       carrier = "Shippo Multi-Carrier",
     } = body;
 
-    const totalAmount = Number((retailPrice * quantity).toFixed(2));
-    const wholesaleCut = Number((wholesalePrice * quantity).toFixed(2));
-    const platformFeePercent = Number(process.env.PLATFORM_FEE_PERCENT || 5);
-    const platformFee = Number((totalAmount * (platformFeePercent / 100)).toFixed(2));
-    const sellerMargin = Number((totalAmount - wholesaleCut - platformFee).toFixed(2));
-
-    const totalAmountCents = Math.round(totalAmount * 100);
-    const wholesaleCutCents = Math.round(wholesaleCut * 100);
-    const sellerMarginCents = Math.round(sellerMargin * 100);
-
-    // 1. Create Shippo Shipment when live/test key is provided
+    // 1. Create Shippo Shipment & capture actual courier label rate first
     let trackingNumber = `TRK-${Math.floor(100000 + Math.random() * 900000)}`;
     let shippoShipmentId: string | null = null;
+    let labelCost = Number(process.env.DEFAULT_LABEL_COST_GBP || 3.6);
+    const customerShippingFee = Number(process.env.CUSTOMER_SHIPPING_FEE_GBP || 4.5);
 
     if (process.env.SHIPPO_API_KEY && !process.env.SHIPPO_API_KEY.includes("...")) {
       const shippoRes = await fetch("https://api.goshippo.com/shipments/", {
@@ -81,6 +73,9 @@ export async function POST(req: NextRequest) {
         shippoShipmentId = shipmentData.object_id || null;
         const rates = Array.isArray(shipmentData.rates) ? shipmentData.rates : [];
         const rate = rates.find((r: any) => r.attributes?.includes("CHEAPEST")) || rates[0];
+        if (rate?.amount) {
+          labelCost = Number(Number(rate.amount).toFixed(2));
+        }
         if (rate?.object_id) {
           const txRes = await fetch("https://api.goshippo.com/transactions/", {
             method: "POST",
@@ -97,6 +92,23 @@ export async function POST(req: NextRequest) {
         }
       }
     }
+
+    // 2. Calculate cash-positive multi-party splits (retaining label cost + platform fee)
+    const itemSubtotal = Number((retailPrice * quantity).toFixed(2));
+    const totalAmount = Number((itemSubtotal + customerShippingFee).toFixed(2));
+    const wholesaleCut = Number((wholesalePrice * quantity).toFixed(2));
+    const platformFeePercent = Number(process.env.PLATFORM_FEE_PERCENT || 8);
+    const grossPlatformTake = Number((itemSubtotal * (platformFeePercent / 100)).toFixed(2));
+    const shippingMargin = Number((customerShippingFee - labelCost).toFixed(2));
+    const platformFee = Number((grossPlatformTake + Math.max(0, shippingMargin)).toFixed(2));
+    const sellerMargin = Math.max(
+      0,
+      Number((totalAmount - wholesaleCut - labelCost - platformFee).toFixed(2))
+    );
+
+    const totalAmountCents = Math.round(totalAmount * 100);
+    const wholesaleCutCents = Math.round(wholesaleCut * 100);
+    const sellerMarginCents = Math.round(sellerMargin * 100);
 
     // 2. Create Stripe PaymentIntent
     const transferGroup = `ORD_${Date.now()}`;
