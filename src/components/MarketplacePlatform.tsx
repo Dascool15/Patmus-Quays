@@ -82,7 +82,7 @@ interface Props {
 export default function MarketplacePlatform({ currentUser }: Props) {
   const supabase = createClient();
   const initialRole: UserRole =
-    currentUser?.role && currentUser.role !== "admin"
+    currentUser?.role && currentUser.role !== "admin" && currentUser.role !== "managing_director"
       ? currentUser.role
       : "seller";
 
@@ -415,7 +415,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
           </div>
 
           <div className="flex items-center gap-3">
-            {(currentUser?.role === "wholesaler" || currentUser?.role === "seller" || currentUser?.role === "admin") && (
+            {(currentUser?.role === "wholesaler" || currentUser?.role === "seller" || currentUser?.role === "admin" || currentUser?.role === "managing_director") && (
               currentUser?.stripe_connect_account_id ? (
                 <button
                   onClick={handleStripeConnect}
@@ -448,7 +448,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
             )
               .filter((tab) => {
                 const userRole = currentUser?.role || "customer";
-                if (role === "admin" || role === "logistics") return true;
+                if (role === "admin" || role === "managing_director" || role === "logistics") return true;
                 return tab.id === userRole || tab.id === "logistics";
               })
               .map((tab) => {

@@ -1,4 +1,4 @@
-export type UserRole = "wholesaler" | "seller" | "customer" | "logistics" | "admin";
+export type UserRole = "wholesaler" | "seller" | "customer" | "logistics" | "admin" | "managing_director";
 
 export type PaymentMethodType = "bank_transfer" | "remittance" | "card";
 

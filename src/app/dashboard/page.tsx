@@ -48,7 +48,7 @@ export default async function DashboardPage() {
               {profile.company_name ? ` (${profile.company_name})` : ""}
             </span>
             <span className="px-2 py-0.5 rounded bg-blue-900/60 text-blue-300 font-semibold uppercase tracking-wide">
-              Role: {profile.role}
+              Role: {profile.role.replace(/_/g, " ")}
             </span>
           </div>
 
