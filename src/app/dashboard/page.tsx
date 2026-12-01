@@ -31,12 +31,11 @@ export default async function DashboardPage() {
     profileData = adminRes.data;
     if (adminRes.error) adminErrMsg = adminRes.error.message;
   }
-  const debugErr = !profileData ? ` [UID:${user.id} | U:${userErr?.message || "none"} | A:${adminErrMsg || "no-row"}]` : "";
 
   const profile: UserProfile = profileData || {
     id: user.id,
     role: "seller",
-    full_name: (user.email || "User") + debugErr,
+    full_name: user.email || "User",
     email: user.email || "",
     company_name: null,
     kyb_verified: false,
