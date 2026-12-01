@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import Stripe from "stripe";
 import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST(req: NextRequest) {
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest) {
         headers: {
           Authorization: `Bearer ${secretKey}`,
           "Content-Type": "application/json",
+          "Stripe-Version": "2026-11-18.preview",
         },
         body: JSON.stringify({
           display_name: profile?.company_name || profile?.full_name || "SupplyBridge Partner",
@@ -65,7 +67,7 @@ export async function POST(req: NextRequest) {
       const acctData = await acctRes.json();
       if (!acctRes.ok) {
         return NextResponse.json(
-          { error: acctData?.error?.message || JSON.stringify(acctData) },
+          { error: `[v2/core/accounts] ${acctData?.error?.message || JSON.stringify(acctData)}` },
           { status: 400 }
         );
       }
@@ -78,36 +80,16 @@ export async function POST(req: NextRequest) {
     }
 
     const origin = req.headers.get("origin") || "https://patmus-quays.vercel.app";
-    const linkRes = await fetch("https://api.stripe.com/v2/core/account_links", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
-        "Content-Type": "application/json",
-        "Stripe-Version": "2025-04-30.preview",
-      },
-      body: JSON.stringify({
-        account: accountId,
-        use_case: {
-          type: "account_onboarding",
-          account_onboarding: {
-            configurations: ["recipient"],
-            refresh_url: `${origin}/dashboard?stripe_connect=refresh`,
-            return_url: `${origin}/dashboard?stripe_connect=connected`,
-          },
-        },
-      }),
+    const stripe = new Stripe(secretKey);
+    const accountLink = await stripe.accountLinks.create({
+      account: accountId,
+      refresh_url: `${origin}/dashboard?stripe_connect=refresh`,
+      return_url: `${origin}/dashboard?stripe_connect=connected`,
+      type: "account_onboarding",
     });
 
-    const linkData = await linkRes.json();
-    if (!linkRes.ok) {
-      return NextResponse.json(
-        { error: linkData?.error?.message || JSON.stringify(linkData) },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json({ url: linkData.url, accountId });
+    return NextResponse.json({ url: accountLink.url, accountId });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Stripe Connect v2 error" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Stripe Connect error" }, { status: 500 });
   }
 }
