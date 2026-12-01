@@ -14,12 +14,13 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  let { data: profileData } = await supabase
+  let { data: profileData, error: userErr } = await supabase
     .from("profiles")
     .select("*")
     .eq("id", user.id)
     .maybeSingle();
 
+  let adminErrMsg = "";
   if (!profileData) {
     const adminSupabase = createAdminSupabaseClient();
     const adminRes = await adminSupabase
@@ -28,12 +29,14 @@ export default async function DashboardPage() {
       .eq("id", user.id)
       .maybeSingle();
     profileData = adminRes.data;
+    if (adminRes.error) adminErrMsg = adminRes.error.message;
   }
+  const debugErr = !profileData ? ` [UID:${user.id} | U:${userErr?.message || "none"} | A:${adminErrMsg || "no-row"}]` : "";
 
   const profile: UserProfile = profileData || {
     id: user.id,
     role: "seller",
-    full_name: user.email || "User",
+    full_name: (user.email || "User") + debugErr,
     email: user.email || "",
     company_name: null,
     kyb_verified: false,
