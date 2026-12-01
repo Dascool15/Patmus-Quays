@@ -448,7 +448,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
             )
               .filter((tab) => {
                 const userRole = currentUser?.role || "customer";
-                if (role === "admin" || role === "managing_director" || role === "logistics") return true;
+                if (userRole === "admin" || userRole === "managing_director" || userRole === "logistics") return true;
                 return tab.id === userRole || tab.id === "logistics";
               })
               .map((tab) => {
