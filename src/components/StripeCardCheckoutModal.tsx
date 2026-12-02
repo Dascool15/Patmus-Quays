@@ -48,7 +48,7 @@ function CardPaymentForm({ orderNumber, amount, onSuccess, onClose }: CardFormPr
   };
 
   return (
-    <form onSubmit={handleConfirm} className="space-y-4">
+    <form onSubmit={handleConfirm} className="flex flex-col flex-1 min-h-0 space-y-4">
       <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
         <span className="text-slate-600">
           Order <strong className="text-slate-900">{orderNumber}</strong>
@@ -56,7 +56,7 @@ function CardPaymentForm({ orderNumber, amount, onSuccess, onClose }: CardFormPr
         <span className="font-bold text-slate-900 text-sm">£{amount.toFixed(2)}</span>
       </div>
 
-      <PaymentElement onLoadError={(e) => setErrorMessage(e.error?.message || "Stripe Elements failed to load. Ensure NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY matches the same Stripe account as STRIPE_SECRET_KEY.")} />
+      <div className="overflow-y-auto flex-1 min-h-0 pr-1"><PaymentElement onLoadError={(e) => setErrorMessage(e.error?.message || "Stripe Elements failed to load. Ensure NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY matches the same Stripe account as STRIPE_SECRET_KEY.")} /></div>
 
       {errorMessage && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
@@ -64,7 +64,7 @@ function CardPaymentForm({ orderNumber, amount, onSuccess, onClose }: CardFormPr
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-2 pt-2">
+      <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 shrink-0">
         <button
           type="button"
           onClick={onClose}
@@ -131,8 +131,8 @@ export default function StripeCardCheckoutModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] flex flex-col p-6 space-y-4 shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-indigo-600" />
             <h3 className="font-bold text-slate-900 text-base">
