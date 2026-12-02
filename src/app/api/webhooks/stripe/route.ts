@@ -1,66 +1,57 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
-import { createAdminSupabaseClient } from "@/lib/supabase/server";
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_placeholder", {
-  apiVersion: "2024-10-28.acacia" as any,
-});
+import { createClient } from "@supabase/supabase-js";
 
 export async function POST(req: NextRequest) {
-  const sig = req.headers.get("stripe-signature");
+  const secretKey = process.env.STRIPE_SECRET_KEY;
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  let event: Stripe.Event;
 
-  try {
-    const rawBody = await req.text();
-    event = webhookSecret && sig
-      ? stripe.webhooks.constructEvent(rawBody, sig, webhookSecret)
-      : (JSON.parse(rawBody) as Stripe.Event);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+  if (!secretKey) {
+    return NextResponse.json({ error: "Missing STRIPE_SECRET_KEY" }, { status: 500 });
   }
 
-  if (event.type === "payment_intent.succeeded") {
-    const pi = event.data.object as Stripe.PaymentIntent;
-    const adminSupabase = createAdminSupabaseClient();
-    const { data: order } = await adminSupabase
-      .from("orders")
-      .select("id, order_number, wholesaler_id, seller_id, wholesale_cut, seller_margin, transfer_group")
-      .eq("stripe_payment_intent_id", pi.id)
-      .single();
+  const stripe = new Stripe(secretKey);
+  const rawBody = await req.text();
+  const signature = req.headers.get("stripe-signature");
 
-    if (order) {
-      await adminSupabase.from("orders").update({ payment_status: "paid" }).eq("id", order.id);
-      const { data: profiles } = await adminSupabase
-        .from("profiles")
-        .select("id, stripe_connect_account_id")
-        .in("id", [order.wholesaler_id, order.seller_id]);
+  let event: Stripe.Event;
+  try {
+    if (webhookSecret && signature) {
+      event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
+    } else {
+      event = JSON.parse(rawBody) as Stripe.Event;
+    }
+  } catch (err: any) {
+    return NextResponse.json({ error: `Webhook signature verification failed: ${err.message}` }, { status: 400 });
+  }
 
-      const whAcct = profiles?.find((p) => p.id === order.wholesaler_id)?.stripe_connect_account_id;
-      const slAcct = profiles?.find((p) => p.id === order.seller_id)?.stripe_connect_account_id;
-      const chargeId = typeof pi.latest_charge === "string" ? pi.latest_charge : undefined;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseAdmin =
+    supabaseUrl && serviceKey ? createClient(supabaseUrl, serviceKey) : null;
 
-      if (whAcct && Number(order.wholesale_cut) > 0) {
-        await stripe.transfers.create({
-          amount: Math.round(Number(order.wholesale_cut) * 100),
-          currency: "gbp",
-          destination: whAcct,
-          transfer_group: order.transfer_group || undefined,
-          source_transaction: chargeId,
-          metadata: { order_number: order.order_number, split_role: "wholesaler" },
-        });
-      }
-      if (slAcct && Number(order.seller_margin) > 0 && slAcct !== whAcct) {
-        await stripe.transfers.create({
-          amount: Math.round(Number(order.seller_margin) * 100),
-          currency: "gbp",
-          destination: slAcct,
-          transfer_group: order.transfer_group || undefined,
-          source_transaction: chargeId,
-          metadata: { order_number: order.order_number, split_role: "seller" },
-        });
-      }
+  if (event.type === "account.updated" && supabaseAdmin) {
+    const acct = event.data.object as Stripe.Account;
+    const isVerified = Boolean(acct.charges_enabled && acct.payouts_enabled);
+    await supabaseAdmin
+      .from("profiles")
+      .update({ stripe_verified: isVerified })
+      .eq("stripe_account_id", acct.id);
+  }
+
+  if (event.type === "checkout.session.completed" && supabaseAdmin) {
+    const session = event.data.object as Stripe.Checkout.Session;
+    const orderId = session.metadata?.order_id;
+    if (orderId) {
+      await supabaseAdmin
+        .from("orders")
+        .update({
+          status: "paid_and_split",
+          stripe_payment_intent_id: String(session.payment_intent || ""),
+        })
+        .eq("id", orderId);
     }
   }
-  return NextResponse.json({ received: true });
+
+  return NextResponse.json({ received: true, type: event.type });
 }
