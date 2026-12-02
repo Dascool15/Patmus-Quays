@@ -63,6 +63,7 @@ export interface Order {
   deliveryAddress: DeliveryAddress;
   carrier: string;
   trackingNumber: string;
+  labelUrl?: string | null;
   shipmentStatus: ShipmentStatus;
   createdAt: string;
 }

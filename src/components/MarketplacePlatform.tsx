@@ -171,7 +171,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
 
       const { data: orderRows } = await supabase
         .from("orders")
-        .select("*, products(title), shipments(carrier, tracking_number, status)")
+        .select("*, products(title), shipments(carrier, tracking_number, label_url, status)")
         .order("created_at", { ascending: false });
 
       if (orderRows && orderRows.length > 0) {
@@ -193,6 +193,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
             paymentProvider: o.payment_provider,
             carrier: ship?.carrier || "Shippo Multi-Carrier",
             trackingNumber: ship?.tracking_number || "TRK-PENDING",
+            labelUrl: ship?.label_url || null,
             shipmentStatus: (ship?.status || "label_generated") as ShipmentStatus,
             customerEmail: o.shipping_address?.email || currentUser?.email || "",
             shippingAddress: o.shipping_address
@@ -1145,9 +1146,21 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                     <div className="text-xs space-y-1">
                       <span className="text-slate-500 block">Carrier & Waybill</span>
                       <span className="font-semibold text-slate-900 block">{ord.carrier}</span>
-                      <span className="font-mono bg-slate-100 px-2 py-0.5 rounded inline-block">
-                        {ord.trackingNumber}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <span className="font-mono bg-slate-100 px-2 py-0.5 rounded inline-block">
+                          {ord.trackingNumber}
+                        </span>
+                        {ord.labelUrl && (
+                          <a
+                            href={ord.labelUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline"
+                          >
+                            Download Label PDF
+                          </a>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex flex-col items-end gap-2">

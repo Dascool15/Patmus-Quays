@@ -35,8 +35,30 @@ export async function POST(req: NextRequest) {
     const isVerified = Boolean(acct.charges_enabled && acct.payouts_enabled);
     await supabaseAdmin
       .from("profiles")
-      .update({ stripe_verified: isVerified })
-      .eq("stripe_account_id", acct.id);
+      .update({ kyb_verified: isVerified, updated_at: new Date().toISOString() })
+      .eq("stripe_connect_account_id", acct.id);
+  }
+
+  if (event.type === "payment_intent.succeeded" && supabaseAdmin) {
+    const pi = event.data.object as Stripe.PaymentIntent;
+    await supabaseAdmin
+      .from("orders")
+      .update({
+        payment_status: "paid",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("stripe_payment_intent_id", pi.id);
+  }
+
+  if (event.type === "payment_intent.payment_failed" && supabaseAdmin) {
+    const pi = event.data.object as Stripe.PaymentIntent;
+    await supabaseAdmin
+      .from("orders")
+      .update({
+        payment_status: "failed",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("stripe_payment_intent_id", pi.id);
   }
 
   if (event.type === "checkout.session.completed" && supabaseAdmin) {
@@ -46,8 +68,9 @@ export async function POST(req: NextRequest) {
       await supabaseAdmin
         .from("orders")
         .update({
-          status: "paid_and_split",
+          payment_status: "paid",
           stripe_payment_intent_id: String(session.payment_intent || ""),
+          updated_at: new Date().toISOString(),
         })
         .eq("id", orderId);
     }

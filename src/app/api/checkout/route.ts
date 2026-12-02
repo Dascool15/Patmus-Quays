@@ -30,6 +30,9 @@ export async function POST(req: NextRequest) {
     // 1. Create Shippo Shipment & capture actual courier label rate first
     let trackingNumber = `TRK-${Math.floor(100000 + Math.random() * 900000)}`;
     let shippoShipmentId: string | null = null;
+    let labelUrl: string | null = null;
+    let shippoDebug: string | null = null;
+    let resolvedCarrier: string = carrier;
     let labelCost = Number(process.env.DEFAULT_LABEL_COST_GBP || 3.6);
     const customerShippingFee = Number(process.env.CUSTOMER_SHIPPING_FEE_GBP || 4.5);
 
@@ -76,6 +79,9 @@ export async function POST(req: NextRequest) {
         if (rate?.amount) {
           labelCost = Number(Number(rate.amount).toFixed(2));
         }
+        if (rate?.provider) {
+          resolvedCarrier = [rate.provider, rate.servicelevel?.name].filter(Boolean).join(" ");
+        }
         if (rate?.object_id) {
           const txRes = await fetch("https://api.goshippo.com/transactions/", {
             method: "POST",
@@ -88,7 +94,15 @@ export async function POST(req: NextRequest) {
           if (txRes.ok) {
             const tx = await txRes.json();
             if (tx.tracking_number) trackingNumber = tx.tracking_number;
+            if (tx.label_url) labelUrl = tx.label_url;
+            if (tx.status !== "SUCCESS") {
+              shippoDebug = JSON.stringify(tx.messages || tx.status);
+            }
+          } else {
+            shippoDebug = `transaction_http_${txRes.status}`;
           }
+        } else {
+          shippoDebug = JSON.stringify(shipmentData.messages || "no_rates_returned");
         }
       }
     }
@@ -181,9 +195,10 @@ export async function POST(req: NextRequest) {
         savedOrder = orderRow;
         const { error: shipError } = await adminSupabase.from("shipments").insert({
           order_id: orderRow.id,
-          carrier,
+          carrier: resolvedCarrier,
           shippo_shipment_id: shippoShipmentId,
           tracking_number: trackingNumber,
+          label_url: labelUrl,
           status: "label_generated",
         });
         if (shipError) {
@@ -199,6 +214,8 @@ export async function POST(req: NextRequest) {
       dbDebug,
       transferGroup,
       trackingNumber,
+      labelUrl,
+      shippoDebug,
       clientSecret,
       publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.STRIPE_PUBLISHABLE_KEY || null,
       splitBreakdown: {
