@@ -43,6 +43,13 @@ export default function LandingPage() {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             <Link
+              href="/shop"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-3.5 rounded-xl flex items-center gap-2 shadow-sm"
+            >
+              Browse Public Storefront
+              <ShoppingBag className="w-4 h-4" />
+            </Link>
+            <Link
               href="/signup"
               className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3.5 rounded-xl flex items-center gap-2 shadow-sm"
             >

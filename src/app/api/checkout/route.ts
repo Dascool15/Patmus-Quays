@@ -152,8 +152,8 @@ export async function POST(req: NextRequest) {
     let savedOrder = null;
     let dbDebug: string | null = null;
 
-    if (!user) {
-      dbDebug = "Not authenticated on server";
+    if (!user && !deliveryAddress?.email) {
+      dbDebug = "Guest email required when not authenticated";
     } else if (!productId || !wholesalerId) {
       dbDebug = `Missing IDs (productId=${productId}, wholesalerId=${wholesalerId})`;
     } else if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -169,8 +169,9 @@ export async function POST(req: NextRequest) {
       const { data: orderRow, error: orderError } = await adminSupabase
         .from("orders")
         .insert({
-          customer_id: user.id,
-          seller_id: sellerId || user.id,
+          customer_id: user ? user.id : null,
+          guest_email: deliveryAddress?.email || user?.email || null,
+          seller_id: sellerId || wholesalerId,
           wholesaler_id: wholesalerId,
           product_id: productId,
           quantity,
