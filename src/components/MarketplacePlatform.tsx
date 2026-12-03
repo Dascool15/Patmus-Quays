@@ -131,6 +131,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
   const [editingProducts, setEditingProducts] = useState<Record<string, { stock: string; wholesalePrice: string }>>({});
   const [savingProductId, setSavingProductId] = useState<string | null>(null);
   const [savingRetailId, setSavingRetailId] = useState<string | null>(null);
+  const [generatingLabelId, setGeneratingLabelId] = useState<string | null>(null);
   const [dashboardBanner, setDashboardBanner] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Wholesaler quick-add form
@@ -622,6 +623,46 @@ export default function MarketplacePlatform({ currentUser }: Props) {
     }
   };
 
+  const generateShippoLabel = async (orderId: string) => {
+    setGeneratingLabelId(orderId);
+    setDashboardBanner(null);
+    try {
+      const res = await fetch("/api/shippo/create-label", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      const json = await res.json();
+      if (!json.success) {
+        throw new Error(json.error || "Shippo label generation failed");
+      }
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                carrier: json.carrier || o.carrier,
+                trackingNumber: json.trackingNumber || o.trackingNumber,
+                labelUrl: json.labelUrl || o.labelUrl,
+                shipmentStatus: "label_generated",
+              }
+            : o
+        )
+      );
+      setDashboardBanner({
+        type: "ok",
+        text: `Shippo waybill created (${json.carrier}: ${json.trackingNumber}).`,
+      });
+    } catch (err: any) {
+      setDashboardBanner({
+        type: "err",
+        text: err.message || "Could not create Shippo label.",
+      });
+    } finally {
+      setGeneratingLabelId(null);
+    }
+  };
+
   const advanceShipment = async (orderId: string, trackingNumber: string) => {
     const flow: ShipmentStatus[] = [
       "pending_dispatch",
@@ -951,6 +992,25 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                           <span className="px-2.5 py-0.5 rounded-full font-bold uppercase bg-amber-100 text-amber-800">
                             {ord.shipmentStatus.replace(/_/g, " ")}
                           </span>
+                          {ord.labelUrl ? (
+                            <a
+                              href={ord.labelUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 rounded-lg font-semibold"
+                            >
+                              PDF Waybill ↗
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={generatingLabelId === ord.id}
+                              onClick={() => generateShippoLabel(ord.id)}
+                              className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-lg font-semibold disabled:opacity-50"
+                            >
+                              {generatingLabelId === ord.id ? "Creating Label..." : "Buy Shippo Label"}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => advanceShipment(ord.id, ord.trackingNumber)}
@@ -1536,7 +1596,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                         <span className="font-mono bg-slate-100 px-2 py-0.5 rounded inline-block">
                           {ord.trackingNumber}
                         </span>
-                        {ord.labelUrl && (
+                        {ord.labelUrl ? (
                           <a
                             href={ord.labelUrl}
                             target="_blank"
@@ -1545,6 +1605,17 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                           >
                             Download Label PDF
                           </a>
+                        ) : (
+                          !ord.id.startsWith("ord-") && (
+                            <button
+                              type="button"
+                              disabled={generatingLabelId === ord.id}
+                              onClick={() => generateShippoLabel(ord.id)}
+                              className="text-xs font-semibold text-blue-600 hover:text-blue-800 underline disabled:opacity-50"
+                            >
+                              {generatingLabelId === ord.id ? "Generating Label..." : "Generate Shippo Label"}
+                            </button>
+                          )
                         )}
                       </div>
                     </div>
