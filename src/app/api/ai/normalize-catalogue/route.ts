@@ -51,20 +51,39 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const preferredModel = (process.env.QWEN_MODEL || "qwen-max").trim();
-    const candidateModels = Array.from(new Set([
-      preferredModel,
-      "qwen3-max",
-      "qwen3-plus",
-      "qwen-plus-latest",
-      "qwen3-coder-plus",
-      "qwen-max",
-      "qwen-plus",
-      "qwen-turbo",
-    ]));
+    const baseUrl = resolveDashscopeUrl();
+    const preferredModel = (process.env.QWEN_MODEL || "qwen3.5-plus").trim();
+
+    // Auto-discover exact model IDs enabled on TokenPlan / Workspace
+    let discoveredModels: string[] = [];
+    try {
+      const modelsRes = await fetch(`${baseUrl}/models`, {
+        headers: { Authorization: `Bearer ${apiKey}` },
+      });
+      if (modelsRes.ok) {
+        const modelsJson = await modelsRes.json();
+        if (Array.isArray(modelsJson?.data)) {
+          discoveredModels = modelsJson.data.map((m: any) => m.id).filter(Boolean);
+        }
+      }
+    } catch {}
+
+    const candidateModels = Array.from(
+      new Set([
+        preferredModel,
+        ...discoveredModels,
+        "qwen3.5-plus",
+        "qwen3-coder-next",
+        "qwen3-coder-plus",
+        "qwen3-max-2026-01-23",
+        "qwen3-max",
+        "qwen3-plus",
+        "qwen-plus",
+      ])
+    );
 
     const systemPrompt = `You are SupplyBridge Catalogue Normalizer, a UK B2B2C wholesale data extraction engine.
-Extract every distinct product from the supplier text and return ONLY a valid JSON object with a top-level "products" array.
+Extract every distinct product from the supplier text and return ONLY a valid JSON object (no markdown fences, no commentary) with a top-level "products" array.
 Each object in "products" MUST use these exact keys:
 - "sku": string (generate a clean uppercase SKU like "SB-XXXX" if missing)
 - "title": string (clean, customer-ready product title)
@@ -75,7 +94,7 @@ Each object in "products" MUST use these exact keys:
 - "origin_warehouse": string (use "${originWarehouse}" unless a specific UK hub is mentioned)
 - "description": string (concise 1-2 sentence merchandising description highlighting key specs and commercial value)`;
 
-    const targetUrl = `${resolveDashscopeUrl()}/chat/completions`;
+    const targetUrl = `${baseUrl}/chat/completions`;
     let qwenJson: any = null;
     let model = preferredModel;
     let lastErrorStatus = 502;
@@ -91,7 +110,6 @@ Each object in "products" MUST use these exact keys:
         body: JSON.stringify({
           model: candidate,
           temperature: 0.1,
-          response_format: { type: "json_object" },
           messages: [
             { role: "system", content: systemPrompt },
             {
