@@ -17,6 +17,7 @@ export default function TeamManagementPanel() {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [members, setMembers] = useState<ProfileRow[]>([]);
+  const [stagedSkus, setStagedSkus] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -30,7 +31,28 @@ export default function TeamManagementPanel() {
     if (!error && data) {
       setMembers(data as ProfileRow[]);
     }
+    const { data: heldRows } = await supabase
+      .from("products")
+      .select("id, sku, title, category, wholesale_price, msrp, stock, erp_source")
+      .eq("is_active", false)
+      .order("created_at", { ascending: false });
+    if (heldRows) {
+      setStagedSkus(heldRows);
+    }
     setLoading(false);
+  };
+
+  const approveStagedSku = async (productId: string) => {
+    setSavingId(productId);
+    const { error } = await supabase
+      .from("products")
+      .update({ is_active: true })
+      .eq("id", productId);
+    if (!error) {
+      setStagedSkus((prev) => prev.filter((s) => s.id !== productId));
+      setStatusMsg("Approved SKU and published live to /shop.");
+    }
+    setSavingId(null);
   };
 
   useEffect(() => {
@@ -152,6 +174,34 @@ export default function TeamManagementPanel() {
                 </tbody>
               </table>
             </div>
+            {stagedSkus.length > 0 && (
+              <div className="pt-4 border-t border-slate-800 space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                  Staged / Compliance-Held SKUs Pending MD Approval ({stagedSkus.length})
+                </h4>
+                <div className="divide-y divide-slate-800/70">
+                  {stagedSkus.map((skuItem) => (
+                    <div key={skuItem.id} className="py-2 flex items-center justify-between gap-3 text-xs">
+                      <div>
+                        <span className="font-mono text-blue-300 mr-2">{skuItem.sku}</span>
+                        <span className="font-semibold text-white">{skuItem.title}</span>
+                        <span className="text-slate-400 ml-2">
+                          (Wholesale £{Number(skuItem.wholesale_price).toFixed(2)} • MSRP £{Number(skuItem.msrp).toFixed(2)} • {skuItem.stock} units)
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={savingId === skuItem.id}
+                        onClick={() => approveStagedSku(skuItem.id)}
+                        className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shrink-0"
+                      >
+                        Approve &amp; Publish Live
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

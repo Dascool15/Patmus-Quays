@@ -67,15 +67,43 @@ export default function PublicShopPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const supabase = createClient();
-    supabase
-      .from("products")
-      .select("*")
-      .gt("stock", 0)
-      .then(({ data }) => {
-        setProducts(data || []);
-        setLoading(false);
+    async function loadStorefront() {
+      const supabase = createClient();
+      const [{ data: prodRows }, { data: sfRows }] = await Promise.all([
+        supabase
+          .from("products")
+          .select("*")
+          .eq("is_active", true)
+          .gt("stock", 0)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("seller_storefronts")
+          .select("product_id, seller_id, retail_price, featured"),
+      ]);
+
+      const sfMap = new Map<string, any>();
+      (sfRows || []).forEach((row: any) => {
+        if (!sfMap.has(row.product_id)) sfMap.set(row.product_id, row);
       });
+
+      const merged = (prodRows || [])
+        .filter((p: any) => {
+          const override = sfMap.get(p.id);
+          return override ? override.featured !== false : true;
+        })
+        .map((p: any) => {
+          const override = sfMap.get(p.id);
+          return {
+            ...p,
+            seller_id: override?.seller_id || p.wholesaler_id,
+            retail_price: override?.retail_price != null ? Number(override.retail_price) : Number(p.msrp),
+          };
+        });
+
+      setProducts(merged);
+      setLoading(false);
+    }
+    loadStorefront();
   }, []);
 
   const startCheckout = async (e: React.FormEvent) => {
@@ -92,7 +120,7 @@ export default function PublicShopPage() {
         sellerId: selected.seller_id || selected.wholesaler_id,
         productTitle: selected.title,
         quantity: qty,
-        retailPrice: Number(selected.msrp || selected.retail_price || selected.wholesale_price),
+        retailPrice: Number(selected.retail_price || selected.msrp || selected.wholesale_price),
         wholesalePrice: Number(selected.wholesale_price),
         paymentMethod: "card",
         deliveryAddress: address,
@@ -141,7 +169,7 @@ export default function PublicShopPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {products.map((p) => {
-              const price = Number(p.msrp || p.retail_price || p.wholesale_price || 0);
+              const price = Number(p.retail_price || p.msrp || p.wholesale_price || 0);
               return (
                 <div key={p.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
@@ -225,7 +253,7 @@ export default function PublicShopPage() {
           guestEmail: address.email,
           productTitle: selected?.title,
           quantity: qty,
-          totalAmount: Number(selected?.msrp || selected?.retail_price || selected?.wholesale_price || 0) * qty,
+          totalAmount: Number(selected?.retail_price || selected?.msrp || selected?.wholesale_price || 0) * qty,
           trackingNumber: tracking,
           shippingAddress: address,
         }),
