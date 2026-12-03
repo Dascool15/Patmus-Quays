@@ -224,7 +224,8 @@ export async function sendCustomerTrackingEmail(params: {
           }
         </table>
         <div style="margin:16px 0;padding:14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">
-          <strong style="color:#15803d;display:block;margin-bottom:4px;">Live Shipment Tracking</strong>
+          <strong style="color:#15803d;display:block;margin-bottom:6px;">Live Shipment Tracking</strong>
+          <a href="https://patmus-quays.vercel.app/track" style="display:inline-block;background:#16a34a;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold;margin-right:8px;margin-top:4px;">Track Your Order Live</a>
           ${trackingLink}
         </div>
         <p style="font-size:12px;color:#64748b;margin-top:20px;">
