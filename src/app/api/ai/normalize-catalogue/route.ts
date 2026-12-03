@@ -111,7 +111,8 @@ Each object in "products" MUST use these exact keys:
       msrp: Number(Number(item.msrp || Number(item.wholesale_price || 0) * 1.4).toFixed(2)),
       stock: Math.max(0, Math.round(Number(item.stock ?? 100))),
       origin_warehouse: String(item.origin_warehouse || originWarehouse).trim(),
-      logistics_partner: logisticsPartner,
+      default_logistics_partner: logisticsPartner,
+      is_active: true,
       description: String(item.description || "").trim(),
     }));
 

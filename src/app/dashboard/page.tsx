@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/supabase/server";
 import MarketplacePlatform from "@/components/MarketplacePlatform";
+import QwenCatalogueBuilder from "@/components/QwenCatalogueBuilder";
 import type { UserProfile } from "@/types/marketplace";
 
 export default async function DashboardPage() {
@@ -74,6 +75,7 @@ export default async function DashboardPage() {
         </div>
       </div>
 
+      <QwenCatalogueBuilder wholesalerId={profile.id} />
       <MarketplacePlatform currentUser={profile} />
     </div>
   );
