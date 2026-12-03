@@ -1187,6 +1187,12 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                 >
                   Open Public /shop ↗
                 </a>
+                <a
+                  href={`/api/products/export${currentUser?.id ? `?sellerId=${currentUser.id}` : ""}`}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold"
+                >
+                  Download TikTok / eBay CSV Feed
+                </a>
                 <button
                   onClick={() => setRole("customer")}
                   className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2"
