@@ -1210,6 +1210,12 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                 >
                   Import External Orders (CSV)
                 </button>
+                <a
+                  href={`/api/orders/export-tracking${currentUser?.id ? `?sellerId=${currentUser.id}` : ""}`}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold"
+                >
+                  Export Tracking CSV
+                </a>
                 <button
                   onClick={() => setRole("customer")}
                   className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2"
