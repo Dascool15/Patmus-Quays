@@ -1,0 +1,150 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/supabase/server";
+
+const DASHSCOPE_BASE_URL =
+  process.env.DASHSCOPE_BASE_URL || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
+
+export async function POST(req: NextRequest) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const body = await req.json();
+    const {
+      rawText,
+      erpSource = "Alibaba Qwen Catalogue Import",
+      originWarehouse = "UK Regional Hub",
+      logisticsPartner = "Shippo Multi-Carrier",
+      autoInsert = false,
+      wholesalerId: bodyWholesalerId,
+    } = body;
+
+    if (!rawText || typeof rawText !== "string" || rawText.trim().length < 5) {
+      return NextResponse.json(
+        { success: false, error: "Provide rawText containing supplier catalogue lines, CSV rows, or PDF text." },
+        { status: 400 }
+      );
+    }
+
+    const resolvedWholesalerId = user?.id || bodyWholesalerId;
+    if (autoInsert && !resolvedWholesalerId) {
+      return NextResponse.json(
+        { success: false, error: "Authentication or wholesalerId required when autoInsert is true." },
+        { status: 401 }
+      );
+    }
+
+    const apiKey = process.env.DASHSCOPE_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "DASHSCOPE_API_KEY is not configured in environment variables yet.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const model = process.env.QWEN_MODEL || "qwen-max";
+
+    const systemPrompt = `You are SupplyBridge Catalogue Normalizer, a UK B2B2C wholesale data extraction engine.
+Extract every distinct product from the supplier text and return ONLY a valid JSON object with a top-level "products" array.
+Each object in "products" MUST use these exact keys:
+- "sku": string (generate a clean uppercase SKU like "SB-XXXX" if missing)
+- "title": string (clean, customer-ready product title)
+- "category": string (e.g. "Electronics", "Home & Kitchen", "Workspace", "Logistics Supplies", "General Wholesale")
+- "wholesale_price": number (numeric GBP wholesale unit cost, 2 decimals)
+- "msrp": number (numeric GBP recommended retail price, typically 1.35x-1.6x wholesale_price if not stated)
+- "stock": integer (available units; default to 100 if unspecified)
+- "origin_warehouse": string (use "${originWarehouse}" unless a specific UK hub is mentioned)
+- "description": string (concise 1-2 sentence merchandising description highlighting key specs and commercial value)`;
+
+    const qwenRes = await fetch(`${DASHSCOPE_BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: systemPrompt },
+          {
+            role: "user",
+            content: `Normalize the following supplier catalogue data into structured GBP product rows:\n\n${rawText.slice(0, 24000)}`,
+          },
+        ],
+      }),
+    });
+
+    if (!qwenRes.ok) {
+      const errText = await qwenRes.text();
+      return NextResponse.json(
+        { success: false, error: `Qwen API error (${qwenRes.status}): ${errText}` },
+        { status: 502 }
+      );
+    }
+
+    const qwenJson = await qwenRes.json();
+    const content = qwenJson.choices?.[0]?.message?.content || "{}";
+    let parsed: { products?: any[] } = {};
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      return NextResponse.json(
+        { success: false, error: "Failed to parse JSON returned by Qwen", rawOutput: content },
+        { status: 502 }
+      );
+    }
+
+    const normalizedProducts = (Array.isArray(parsed.products) ? parsed.products : []).map((item) => ({
+      wholesaler_id: resolvedWholesalerId || null,
+      erp_source: erpSource,
+      sku: String(item.sku || `SB-${Math.floor(10000 + Math.random() * 90000)}`).trim(),
+      title: String(item.title || "Untitled Wholesale SKU").trim(),
+      category: String(item.category || "Wholesale Direct").trim(),
+      wholesale_price: Number(Number(item.wholesale_price || 0).toFixed(2)),
+      msrp: Number(Number(item.msrp || Number(item.wholesale_price || 0) * 1.4).toFixed(2)),
+      stock: Math.max(0, Math.round(Number(item.stock ?? 100))),
+      origin_warehouse: String(item.origin_warehouse || originWarehouse).trim(),
+      logistics_partner: logisticsPartner,
+      description: String(item.description || "").trim(),
+    }));
+
+    let insertedProducts = null;
+    let dbError: string | null = null;
+
+    if (autoInsert && normalizedProducts.length > 0) {
+      const adminSupabase = createAdminSupabaseClient();
+      const { data, error } = await adminSupabase
+        .from("products")
+        .insert(normalizedProducts)
+        .select();
+
+      if (error) {
+        dbError = error.message;
+      } else {
+        insertedProducts = data;
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      model,
+      count: normalizedProducts.length,
+      products: normalizedProducts,
+      inserted: insertedProducts,
+      dbError,
+      usage: qwenJson.usage || null,
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { success: false, error: error.message || "Catalogue normalization failed" },
+      { status: 500 }
+    );
+  }
+}
