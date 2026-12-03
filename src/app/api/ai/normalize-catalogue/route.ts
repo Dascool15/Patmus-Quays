@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/supabase/server";
 
-const DASHSCOPE_BASE_URL =
-  process.env.DASHSCOPE_BASE_URL || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
+function resolveDashscopeUrl() {
+  const raw = (process.env.DASHSCOPE_BASE_URL || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1").trim().replace(/\/+$/, "");
+  if (raw.endsWith("/compatible-mode/v1")) return raw;
+  if (raw.includes("/compatible-mode")) return raw.replace(/\/compatible-mode.*$/, "/compatible-mode/v1");
+  return `${raw}/compatible-mode/v1`;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -61,7 +65,8 @@ Each object in "products" MUST use these exact keys:
 - "origin_warehouse": string (use "${originWarehouse}" unless a specific UK hub is mentioned)
 - "description": string (concise 1-2 sentence merchandising description highlighting key specs and commercial value)`;
 
-    const qwenRes = await fetch(`${DASHSCOPE_BASE_URL}/chat/completions`, {
+    const targetUrl = `${resolveDashscopeUrl()}/chat/completions`;
+    const qwenRes = await fetch(targetUrl, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -84,7 +89,7 @@ Each object in "products" MUST use these exact keys:
     if (!qwenRes.ok) {
       const errText = await qwenRes.text();
       return NextResponse.json(
-        { success: false, error: `Qwen API error (${qwenRes.status}): ${errText}` },
+        { success: false, error: `Qwen API error (${qwenRes.status}) at ${targetUrl}: ${errText || "Check DASHSCOPE_BASE_URL and QWEN_MODEL"}` },
         { status: 502 }
       );
     }
