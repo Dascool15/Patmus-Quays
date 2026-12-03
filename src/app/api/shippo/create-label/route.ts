@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/server";
+import { sendCustomerTrackingEmail } from "@/lib/email";
 
 function resolveOriginAddress(warehouse?: string) {
   const hub = (warehouse || "").toLowerCase();
@@ -185,6 +186,35 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Resolve customer email and send automated tracking notification
+    let customerEmail = order.guest_email || addr.email || null;
+    if (!customerEmail && order.customer_id) {
+      const { data: custProfile } = await adminSupabase
+        .from("profiles")
+        .select("email")
+        .eq("id", order.customer_id)
+        .maybeSingle();
+      customerEmail = custProfile?.email || null;
+    }
+
+    const formattedAddress = [addr.street1, addr.city, addr.postalCode, addr.countryCode]
+      .filter(Boolean)
+      .join(", ");
+
+    let trackingEmailResult: any = { sent: false, reason: "No customer email on order" };
+    if (customerEmail && String(customerEmail).includes("@")) {
+      trackingEmailResult = await sendCustomerTrackingEmail({
+        to: String(customerEmail).trim(),
+        orderNumber: order.order_number || String(order.id).slice(0, 8).toUpperCase(),
+        productTitle: prod?.title || "SupplyBridge Order",
+        quantity: Number(order.quantity || 1),
+        carrier: resolvedCarrier,
+        trackingNumber,
+        trackingUrl: labelUrl || undefined,
+        shippingAddress: formattedAddress || undefined,
+      });
+    }
+
     return NextResponse.json({
       success: true,
       carrier: resolvedCarrier,
@@ -192,6 +222,8 @@ export async function POST(req: NextRequest) {
       labelUrl,
       rateAmount: rate.amount,
       currency: rate.currency || "GBP",
+      customerEmailSentTo: trackingEmailResult.sent ? customerEmail : null,
+      trackingEmailResult,
     });
   } catch (err: any) {
     return NextResponse.json(
