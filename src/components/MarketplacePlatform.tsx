@@ -733,6 +733,39 @@ export default function MarketplacePlatform({ currentUser }: Props) {
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {(currentUser?.role === "managing_director" || currentUser?.role === "admin") && (
+          <div className="mb-6 bg-gradient-to-r from-slate-900 to-indigo-950 text-white p-4 rounded-2xl border border-indigo-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+            <div className="text-xs">
+              <span className="uppercase tracking-wider font-bold text-indigo-300 block">
+                Managing Director Workspace Preview
+              </span>
+              <span className="text-slate-200">
+                Instantly switch between Wholesaler supply operations, Retailer storefront margins, and Buyer checkout:
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: "wholesaler", label: "Wholesaler View" },
+                { id: "seller", label: "Retailer View" },
+                { id: "customer", label: "Buyer Storefront" },
+                { id: "logistics", label: "Splits & Logistics" },
+              ].map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setRole(v.id as UserRole)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                    role === v.id
+                      ? "bg-white text-slate-900 shadow"
+                      : "bg-white/10 hover:bg-white/20 text-white"
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {role === "wholesaler" && (
           <div className="space-y-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">

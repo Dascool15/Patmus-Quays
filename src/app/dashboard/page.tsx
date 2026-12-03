@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/supabase/server";
 import MarketplacePlatform from "@/components/MarketplacePlatform";
 import QwenCatalogueBuilder from "@/components/QwenCatalogueBuilder";
+import TeamManagementPanel from "@/components/TeamManagementPanel";
 import type { UserProfile } from "@/types/marketplace";
 
 export default async function DashboardPage() {
@@ -74,6 +75,10 @@ export default async function DashboardPage() {
           </form>
         </div>
       </div>
+
+      {(profile.role === "managing_director" || profile.role === "admin") && (
+        <TeamManagementPanel />
+      )}
 
       {(profile.role === "wholesaler" || profile.role === "admin" || profile.role === "managing_director") && (
         <QwenCatalogueBuilder wholesalerId={profile.id} />
