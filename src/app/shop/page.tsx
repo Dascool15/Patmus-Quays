@@ -147,6 +147,7 @@ export default function PublicShopPage() {
           </Link>
           <span className="font-bold text-lg">Public Storefront</span>
           <div className="flex items-center gap-3">
+            <Link href="/track" className="text-xs font-semibold text-slate-200 hover:text-white">Track Order</Link>
             <Link href="/apply/wholesaler" className="hidden sm:inline text-xs font-semibold text-amber-300 hover:text-amber-200">
               Become a Wholesaler
             </Link>
