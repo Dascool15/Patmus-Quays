@@ -1272,6 +1272,43 @@ export default function MarketplacePlatform({ currentUser }: Props) {
               </div>
             </div>
 
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Channel &amp; Stock Sync Status</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {products.filter((item) => Number(item.stock || 0) > 0).length} Active SKUs
+                  </span>
+                  {products.filter((item) => Number(item.stock || 0) <= 0).length > 0 ? (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                      {products.filter((item) => Number(item.stock || 0) <= 0).length} Out of Stock
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">
+                      0 Out of Stock
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-600">
+                  Sync live GBP catalog feeds to TikTok Shop &amp; eBay or export Shippo tracking numbers for marketplace dispatch confirmation.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <a
+                  href={`/api/products/export${currentUser?.id ? `?sellerId=${currentUser.id}` : ""}`}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200"
+                >
+                  Catalog CSV Feed ↗
+                </a>
+                <a
+                  href={`/api/orders/export-tracking${currentUser?.id ? `?sellerId=${currentUser.id}` : ""}`}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200"
+                >
+                  Tracking Sync CSV ↗
+                </a>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {products.map((p) => {
                 const isSelected = showcaseIds.includes(p.id);
