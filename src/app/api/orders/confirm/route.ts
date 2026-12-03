@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
-import { sendOrderConfirmationEmail } from "@/lib/email";
+import { sendOrderConfirmationEmail, sendWholesalerDispatchEmail } from "@/lib/email";
 
 export async function POST(req: NextRequest) {
   try {
@@ -44,9 +44,21 @@ export async function POST(req: NextRequest) {
         })
         .eq("stripe_payment_intent_id", pi.id)
         .neq("payment_status", "paid")
-        .select("*, products(title), shipments(tracking_number, label_url, carrier)");
+        .select("*, products(id, title, sku, stock, wholesaler_id), shipments(tracking_number, label_url, carrier)");
 
       order = updatedOrders?.[0] || null;
+
+      if (order?.product_id) {
+        const prodRow = Array.isArray(order.products) ? order.products[0] : order.products;
+        const currentStock = Number(prodRow?.stock ?? 0);
+        const qtyOrdered = Math.max(1, Number(order.quantity || quantity || 1));
+        if (currentStock > 0) {
+          await adminSupabase
+            .from("products")
+            .update({ stock: Math.max(0, currentStock - qtyOrdered) })
+            .eq("id", order.product_id);
+        }
+      }
     }
 
     const resolvedEmail =
@@ -79,7 +91,41 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ success: true, status: pi.status, emailSentTo: resolvedEmail || null, emailResult });
+    let wholesalerEmailResult = null;
+    if (adminSupabase && order) {
+      const prodRow = Array.isArray(order.products) ? order.products[0] : order.products;
+      const shipment = Array.isArray(order.shipments) ? order.shipments[0] : order.shipments;
+      const wholesalerId = order.wholesaler_id || prodRow?.wholesaler_id;
+      if (wholesalerId) {
+        const { data: whProfile } = await adminSupabase
+          .from("profiles")
+          .select("email")
+          .eq("id", wholesalerId)
+          .maybeSingle();
+        if (whProfile?.email) {
+          wholesalerEmailResult = await sendWholesalerDispatchEmail({
+            to: whProfile.email,
+            orderNumber: order.order_number || pi.id.slice(-8).toUpperCase(),
+            productTitle: prodRow?.title || productTitle || "Wholesale SKU",
+            sku: prodRow?.sku || undefined,
+            quantity: Number(order.quantity || quantity || 1),
+            wholesalePayout: Number(order.wholesale_cut || 0),
+            trackingNumber: shipment?.tracking_number || trackingNumber || undefined,
+            labelUrl: shipment?.label_url || undefined,
+            carrier: shipment?.carrier || "Shippo Multi-Carrier",
+            shippingAddress: order.shipping_address || shippingAddress || undefined,
+          });
+        }
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      status: pi.status,
+      emailSentTo: resolvedEmail || null,
+      emailResult,
+      wholesalerEmailResult,
+    });
   } catch (err: any) {
     console.error("Order confirmation error:", err);
     return NextResponse.json({ success: false, error: err.message || "Confirmation failed" }, { status: 500 });

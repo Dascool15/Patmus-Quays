@@ -84,3 +84,87 @@ export async function sendOrderConfirmationEmail(params: {
   }
   return { sent: true };
 }
+
+
+export async function sendWholesalerDispatchEmail(params: {
+  to: string;
+  orderNumber: string;
+  productTitle: string;
+  sku?: string;
+  quantity: number;
+  wholesalePayout: number;
+  trackingNumber?: string;
+  labelUrl?: string;
+  carrier?: string;
+  shippingAddress?: string;
+}) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || !params.to || !params.to.includes("@")) {
+    return { sent: false, reason: "RESEND_API_KEY missing or invalid wholesaler email" };
+  }
+
+  const cleanedFrom = (process.env.RESEND_FROM_EMAIL || "")
+    .replace(/[\r\n\t]/g, "")
+    .replace(/^["']+|["']+$/g, "")
+    .trim();
+  const validFormat = /^([^<>]+<[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+>|[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+)$/.test(cleanedFrom);
+  const fromEmail = validFormat ? cleanedFrom : "SupplyBridge Dispatch <orders@updates.patmusquays.com>";
+
+  const labelSection = params.labelUrl
+    ? `<p style="margin:14px 0;"><a href="${params.labelUrl}" style="display:inline-block;background:#2563eb;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold;">Download Shippo Waybill PDF (${params.trackingNumber || "Label"})</a></p>`
+    : params.trackingNumber
+    ? `<p style="margin:14px 0;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;"><strong>Tracking Reference:</strong> <code>${params.trackingNumber}</code> (${params.carrier || "Shippo Multi-Carrier"})</p>`
+    : "";
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+      <div style="background:#0f172a;color:#ffffff;padding:20px 24px;">
+        <h2 style="margin:0;font-size:18px;">New Wholesale Order Ready for Dispatch</h2>
+        <p style="margin:4px 0 0;font-size:12px;color:#94a3b8;">Order #${params.orderNumber} • SupplyBridge Fulfillment</p>
+      </div>
+      <div style="padding:24px;">
+        <p style="margin-top:0;">A customer order for your catalog item has settled via Stripe Connect. Please dispatch within your 24–48h SLA.</p>
+        <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:8px 0;color:#64748b;">Product</td>
+            <td style="padding:8px 0;text-align:right;font-weight:600;">${params.productTitle} ${params.sku ? `(${params.sku})` : ""} × ${params.quantity}</td>
+          </tr>
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:8px 0;color:#64748b;">Your Wholesale Payout</td>
+            <td style="padding:8px 0;text-align:right;font-weight:700;color:#15803d;">£${Number(params.wholesalePayout).toFixed(2)}</td>
+          </tr>
+          ${
+            params.shippingAddress
+              ? `<tr><td style="padding:8px 0;color:#64748b;">Ship To</td><td style="padding:8px 0;text-align:right;">${params.shippingAddress}</td></tr>`
+              : ""
+          }
+        </table>
+        ${labelSection}
+        <p style="font-size:12px;color:#64748b;margin-top:20px;">
+          Manage stock and dispatch status anytime in your <a href="https://patmus-quays.vercel.app/dashboard">SupplyBridge Wholesaler Portal</a>.
+        </p>
+      </div>
+    </div>
+  `;
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: fromEmail,
+      to: [params.to],
+      subject: `Action Required: Dispatch Order #${params.orderNumber} — SupplyBridge`,
+      html,
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.text();
+    console.error("Resend wholesaler dispatch email error:", err);
+    return { sent: false, reason: err };
+  }
+  return { sent: true };
+}

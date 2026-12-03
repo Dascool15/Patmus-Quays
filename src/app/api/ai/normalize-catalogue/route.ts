@@ -92,7 +92,9 @@ Each object in "products" MUST use these exact keys:
 - "msrp": number (numeric GBP recommended retail price, typically 1.35x-1.6x wholesale_price if not stated)
 - "stock": integer (available units; default to 100 if unspecified)
 - "origin_warehouse": string (use "${originWarehouse}" unless a specific UK hub is mentioned)
-- "description": string (concise 1-2 sentence merchandising description highlighting key specs and commercial value)`;
+- "description": string (concise 1-2 sentence merchandising description highlighting key specs and commercial value)
+- "compliance_status": string ("cleared" or "review_required" — flag "review_required" for branded trademarked goods needing IP authorization, lithium batteries/mains electronics needing UKCA/CE/WEEE docs, cosmetics/ingestibles, or restricted items)
+- "compliance_note": string (brief UK compliance note, e.g. "UKCA/WEEE check recommended" or "Standard general merchandise — cleared")`;
 
     const targetUrl = `${baseUrl}/chat/completions`;
     let qwenJson: any = null;
@@ -158,23 +160,54 @@ Each object in "products" MUST use these exact keys:
       );
     }
 
-    const normalizedProducts = (Array.isArray(parsed.products) ? parsed.products : []).map((item) => ({
-      wholesaler_id: resolvedWholesalerId || null,
-      erp_source: erpSource,
-      sku: String(item.sku || `SB-${Math.floor(10000 + Math.random() * 90000)}`).trim(),
-      title: String(item.title || "Untitled Wholesale SKU").trim(),
-      category: String(item.category || "Wholesale Direct").trim(),
-      wholesale_price: Number(Number(item.wholesale_price || 0).toFixed(2)),
-      msrp: Number(Number(item.msrp || Number(item.wholesale_price || 0) * 1.4).toFixed(2)),
-      stock: Math.max(0, Math.round(Number(item.stock ?? 100))),
-      origin_warehouse: String(item.origin_warehouse || originWarehouse).trim(),
-      default_logistics_partner: logisticsPartner,
-      is_active: true,
-      description: String(item.description || "").trim(),
-    }));
+    let kybApproved = false;
+    if (resolvedWholesalerId) {
+      const adminCheck = createAdminSupabaseClient();
+      const { data: prof } = await adminCheck
+        .from("profiles")
+        .select("kyb_verified, role")
+        .eq("id", resolvedWholesalerId)
+        .maybeSingle();
+      kybApproved = Boolean(
+        prof?.kyb_verified || prof?.role === "admin" || prof?.role === "managing_director"
+      );
+    }
+
+    const complianceSummary: Array<{ sku: string; title: string; compliance_status: string; compliance_note: string; held_for_review: boolean }> = [];
+
+    const normalizedProducts = (Array.isArray(parsed.products) ? parsed.products : []).map((item) => {
+      const sku = String(item.sku || `SB-${Math.floor(10000 + Math.random() * 90000)}`).trim();
+      const title = String(item.title || "Untitled Wholesale SKU").trim();
+      const complianceStatus = item.compliance_status === "review_required" ? "review_required" : "cleared";
+      const complianceNote = String(item.compliance_note || "Cleared for UK B2B2C listing").trim();
+      const isActive = kybApproved && complianceStatus === "cleared";
+
+      complianceSummary.push({
+        sku,
+        title,
+        compliance_status: complianceStatus,
+        compliance_note: complianceNote,
+        held_for_review: !isActive,
+      });
+
+      return {
+        wholesaler_id: resolvedWholesalerId || null,
+        erp_source: erpSource,
+        sku,
+        title,
+        category: String(item.category || "Wholesale Direct").trim(),
+        wholesale_price: Number(Number(item.wholesale_price || 0).toFixed(2)),
+        msrp: Number(Number(item.msrp || Number(item.wholesale_price || 0) * 1.4).toFixed(2)),
+        stock: Math.max(0, Math.round(Number(item.stock ?? 100))),
+        origin_warehouse: String(item.origin_warehouse || originWarehouse).trim(),
+        default_logistics_partner: logisticsPartner,
+        is_active: isActive,
+        description: String(item.description || "").trim(),
+      };
+    });
 
     let insertedProducts = null;
-    let dbError: string | null = null;
+    let dbError = null;
 
     if (autoInsert && normalizedProducts.length > 0) {
       const adminSupabase = createAdminSupabaseClient();
@@ -194,6 +227,8 @@ Each object in "products" MUST use these exact keys:
       success: true,
       model,
       count: normalizedProducts.length,
+      kybApproved,
+      complianceSummary,
       products: normalizedProducts,
       inserted: insertedProducts,
       dbError,
