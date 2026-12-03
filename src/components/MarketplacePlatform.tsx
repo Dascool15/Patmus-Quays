@@ -557,7 +557,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 max-h-[calc(100vh-5rem)] overflow-y-auto z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-lg">
@@ -954,7 +954,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
               </div>
             </div>
 
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-fit sticky top-24">
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-fit sticky top-24 max-h-[calc(100vh-5rem)] overflow-y-auto">
               <h2 className="font-bold text-lg text-slate-900 mb-4">
                 One-Click Checkout & Delivery
               </h2>
