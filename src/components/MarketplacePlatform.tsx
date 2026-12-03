@@ -1,5 +1,6 @@
 "use client";
 import MarginSplitSimulator from "./MarginSplitSimulator";
+import ExternalOrderImportModal from "./ExternalOrderImportModal";
 
 import React, { useState, useEffect } from "react";
 import StripeCardCheckoutModal from "@/components/StripeCardCheckoutModal";
@@ -133,6 +134,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
   const [savingProductId, setSavingProductId] = useState<string | null>(null);
   const [savingRetailId, setSavingRetailId] = useState<string | null>(null);
   const [generatingLabelId, setGeneratingLabelId] = useState<string | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [dashboardBanner, setDashboardBanner] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Wholesaler quick-add form
@@ -917,6 +919,14 @@ export default function MarketplacePlatform({ currentUser }: Props) {
               </div>
             </div>
 
+            {showImportModal && (
+              <ExternalOrderImportModal
+                sellerId={currentUser?.id}
+                onClose={() => setShowImportModal(false)}
+                onImported={(msg) => setDashboardBanner({ type: "ok", text: msg })}
+              />
+            )}
+
             {dashboardBanner && (
               <div
                 className={`p-3.5 rounded-xl border text-xs font-semibold ${
@@ -1193,6 +1203,13 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                 >
                   Download TikTok / eBay CSV Feed
                 </a>
+                <button
+                  type="button"
+                  onClick={() => setShowImportModal(true)}
+                  className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl text-sm font-semibold"
+                >
+                  Import External Orders (CSV)
+                </button>
                 <button
                   onClick={() => setRole("customer")}
                   className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2"
