@@ -137,8 +137,38 @@ export default function PublicShopPage() {
     else setPaid(true);
   };
 
+  const catalogJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "SupplyBridge Verified Public Storefront",
+    numberOfItems: products.length,
+    itemListElement: products.map((item: any, idx: number) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      item: {
+        "@type": "Product",
+        name: item.title || "SupplyBridge Verified Product",
+        description: item.description || item.title || "Verified B2B2C storefront item",
+        sku: item.sku || `SB-${String(item.id).slice(0, 8).toUpperCase()}`,
+        image: item.image_url || "https://patmus-quays.vercel.app/opengraph-image",
+        brand: { "@type": "Brand", name: "SupplyBridge Verified" },
+        offers: {
+          "@type": "Offer",
+          priceCurrency: "GBP",
+          price: Number(item.retail_price || item.msrp || item.wholesale_price || 0).toFixed(2),
+          availability: Number(item.stock || 0) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+          url: "https://patmus-quays.vercel.app/shop",
+        },
+      },
+    })),
+  };
+
   return (
     <div className="min-h-screen bg-slate-50">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(catalogJsonLd) }}
+      />
       <header className="bg-slate-900 text-white border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 text-sm text-slate-300 hover:text-white">
