@@ -14,6 +14,7 @@ export default function LandingPage() {
           </div>
           <div className="flex items-center gap-3">
             <Link href="/track" className="text-sm font-medium text-slate-300 hover:text-white px-2.5 py-2">Track Order</Link>
+            <Link href="/apply/seller" className="text-sm font-semibold text-emerald-300 hover:text-emerald-200 px-2.5 py-2">Sell on SupplyBridge</Link>
             <Link
               href="/apply/wholesaler"
               className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-amber-300 hover:text-amber-200 px-3 py-2"
