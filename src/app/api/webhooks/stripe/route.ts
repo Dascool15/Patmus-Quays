@@ -42,13 +42,49 @@ export async function POST(req: NextRequest) {
 
   if (event.type === "payment_intent.succeeded" && supabaseAdmin) {
     const pi = event.data.object as Stripe.PaymentIntent;
-    await supabaseAdmin
+    const { data: paidOrders } = await supabaseAdmin
       .from("orders")
       .update({
         payment_status: "paid",
         updated_at: new Date().toISOString(),
       })
-      .eq("stripe_payment_intent_id", pi.id);
+      .eq("stripe_payment_intent_id", pi.id)
+      .select("*, products(title), shipments(tracking_number, label_url, carrier)");
+
+    const order = paidOrders?.[0];
+    const buyerEmail =
+      order?.guest_email ||
+      order?.email ||
+      order?.customer_email ||
+      pi.receipt_email ||
+      pi.metadata?.guest_email ||
+      pi.metadata?.email;
+
+    if (buyerEmail && String(buyerEmail).includes("@")) {
+      const shipment = Array.isArray(order?.shipments) ? order.shipments[0] : order?.shipments;
+      const product = Array.isArray(order?.products) ? order.products[0] : order?.products;
+      try {
+        await sendOrderConfirmationEmail({
+          to: String(buyerEmail).trim(),
+          orderNumber:
+            order?.order_number ||
+            (order?.id ? String(order.id).slice(0, 8).toUpperCase() : pi.id.slice(-8).toUpperCase()),
+          productTitle:
+            order?.product_title ||
+            product?.title ||
+            pi.metadata?.product_title ||
+            "SupplyBridge Wholesale Order",
+          quantity: Number(order?.quantity || pi.metadata?.quantity || 1),
+          totalAmount: Number(order?.total_amount ?? pi.amount / 100),
+          trackingNumber: order?.tracking_number || shipment?.tracking_number || undefined,
+          trackingUrl: order?.tracking_url || shipment?.label_url || undefined,
+          carrier: order?.carrier || shipment?.carrier || "Shippo Multi-Carrier",
+          shippingAddress: order?.shipping_address || pi.metadata?.shipping_address || undefined,
+        });
+      } catch (mailErr) {
+        console.error("Webhook order confirmation email error:", mailErr);
+      }
+    }
   }
 
   if (event.type === "payment_intent.payment_failed" && supabaseAdmin) {
@@ -66,14 +102,45 @@ export async function POST(req: NextRequest) {
     const session = event.data.object as Stripe.Checkout.Session;
     const orderId = session.metadata?.order_id;
     if (orderId) {
-      await supabaseAdmin
+      const { data: paidOrders } = await supabaseAdmin
         .from("orders")
         .update({
           payment_status: "paid",
           stripe_payment_intent_id: String(session.payment_intent || ""),
           updated_at: new Date().toISOString(),
         })
-        .eq("id", orderId);
+        .eq("id", orderId)
+        .select("*, products(title), shipments(tracking_number, label_url, carrier)");
+
+      const order = paidOrders?.[0];
+      const buyerEmail =
+        order?.guest_email ||
+        order?.email ||
+        order?.customer_email ||
+        session.customer_details?.email ||
+        session.customer_email;
+
+      if (buyerEmail && String(buyerEmail).includes("@")) {
+        const shipment = Array.isArray(order?.shipments) ? order.shipments[0] : order?.shipments;
+        const product = Array.isArray(order?.products) ? order.products[0] : order?.products;
+        try {
+          await sendOrderConfirmationEmail({
+            to: String(buyerEmail).trim(),
+            orderNumber:
+              order?.order_number ||
+              (order?.id ? String(order.id).slice(0, 8).toUpperCase() : orderId.slice(0, 8).toUpperCase()),
+            productTitle: order?.product_title || product?.title || "SupplyBridge Wholesale Order",
+            quantity: Number(order?.quantity || 1),
+            totalAmount: Number(order?.total_amount ?? (session.amount_total ? session.amount_total / 100 : 0)),
+            trackingNumber: order?.tracking_number || shipment?.tracking_number || undefined,
+            trackingUrl: order?.tracking_url || shipment?.label_url || undefined,
+            carrier: order?.carrier || shipment?.carrier || "Shippo Multi-Carrier",
+            shippingAddress: order?.shipping_address || undefined,
+          });
+        } catch (mailErr) {
+          console.error("Webhook checkout session email error:", mailErr);
+        }
+      }
     }
   }
 
