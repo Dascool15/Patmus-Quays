@@ -51,7 +51,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const model = process.env.QWEN_MODEL || "qwen-max";
+    const preferredModel = (process.env.QWEN_MODEL || "qwen-max").trim();
+    const candidateModels = Array.from(new Set([preferredModel, "qwen-max", "qwen-plus", "qwen-turbo"]));
 
     const systemPrompt = `You are SupplyBridge Catalogue Normalizer, a UK B2B2C wholesale data extraction engine.
 Extract every distinct product from the supplier text and return ONLY a valid JSON object with a top-level "products" array.
@@ -66,35 +67,54 @@ Each object in "products" MUST use these exact keys:
 - "description": string (concise 1-2 sentence merchandising description highlighting key specs and commercial value)`;
 
     const targetUrl = `${resolveDashscopeUrl()}/chat/completions`;
-    const qwenRes = await fetch(targetUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.1,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: systemPrompt },
-          {
-            role: "user",
-            content: `Normalize the following supplier catalogue data into structured GBP product rows:\n\n${rawText.slice(0, 24000)}`,
-          },
-        ],
-      }),
-    });
+    let qwenJson: any = null;
+    let model = preferredModel;
+    let lastErrorStatus = 502;
+    let lastErrorText = "";
 
-    if (!qwenRes.ok) {
-      const errText = await qwenRes.text();
+    for (const candidate of candidateModels) {
+      const res = await fetch(targetUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: candidate,
+          temperature: 0.1,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: systemPrompt },
+            {
+              role: "user",
+              content: `Normalize the following supplier catalogue data into structured GBP product rows:\n\n${rawText.slice(0, 24000)}`,
+            },
+          ],
+        }),
+      });
+
+      if (res.ok) {
+        qwenJson = await res.json();
+        model = candidate;
+        break;
+      }
+
+      lastErrorStatus = res.status;
+      lastErrorText = await res.text();
+      if (!lastErrorText.includes("AccessDenied.Unpurchased") && res.status !== 404) {
+        break;
+      }
+    }
+
+    if (!qwenJson) {
       return NextResponse.json(
-        { success: false, error: `Qwen API error (${qwenRes.status}) at ${targetUrl}: ${errText || "Check DASHSCOPE_BASE_URL and QWEN_MODEL"}` },
+        {
+          success: false,
+          error: `Qwen API error (${lastErrorStatus}) at ${targetUrl}: ${lastErrorText || "Check DASHSCOPE_BASE_URL and model activation"}`,
+        },
         { status: 502 }
       );
     }
-
-    const qwenJson = await qwenRes.json();
     const content = qwenJson.choices?.[0]?.message?.content || "{}";
     let parsed: { products?: any[] } = {};
     try {

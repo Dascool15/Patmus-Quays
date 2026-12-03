@@ -1,0 +1,82 @@
+export async function sendOrderConfirmationEmail(params: {
+  to: string;
+  orderNumber: string;
+  productTitle: string;
+  quantity: number;
+  totalAmount: number;
+  trackingNumber?: string;
+  trackingUrl?: string;
+  carrier?: string;
+  shippingAddress?: string;
+}) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || !params.to || !params.to.includes("@")) {
+    return { sent: false, reason: "RESEND_API_KEY missing or invalid recipient" };
+  }
+
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL || "SupplyBridge Orders <onboarding@resend.dev>";
+
+  const trackingBlock = params.trackingNumber
+    ? `<p style="margin:12px 0;padding:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">
+         <strong>Dispatch & Tracking:</strong> ${params.carrier || "UK Tracked Courier"} —
+         ${
+           params.trackingUrl
+             ? `<a href="${params.trackingUrl}" style="color:#15803d;font-weight:bold;">${params.trackingNumber}</a>`
+             : `<code>${params.trackingNumber}</code>`
+         }
+       </p>`
+    : `<p style="margin:12px 0;color:#475569;">Your order is confirmed and queued for warehouse dispatch.</p>`;
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+      <div style="background:#0f172a;color:#ffffff;padding:20px 24px;">
+        <h2 style="margin:0;font-size:18px;">SupplyBridge Order Confirmation</h2>
+        <p style="margin:4px 0 0;font-size:12px;color:#94a3b8;">Order #${params.orderNumber}</p>
+      </div>
+      <div style="padding:24px;">
+        <p style="margin-top:0;">Thank you for your order with <strong>SupplyBridge</strong>. Your payment has been confirmed.</p>
+        <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:8px 0;color:#64748b;">Item</td>
+            <td style="padding:8px 0;text-align:right;font-weight:600;">${params.productTitle} (x${params.quantity})</td>
+          </tr>
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:8px 0;color:#64748b;">Total Paid</td>
+            <td style="padding:8px 0;text-align:right;font-weight:700;">£${Number(params.totalAmount).toFixed(2)}</td>
+          </tr>
+          ${
+            params.shippingAddress
+              ? `<tr><td style="padding:8px 0;color:#64748b;">Delivery Address</td><td style="padding:8px 0;text-align:right;">${params.shippingAddress}</td></tr>`
+              : ""
+          }
+        </table>
+        ${trackingBlock}
+        <p style="font-size:12px;color:#64748b;margin-top:24px;">
+          Need help? Reply to this email or visit <a href="https://patmus-quays.vercel.app/shop">patmus-quays.vercel.app/shop</a>.
+        </p>
+      </div>
+    </div>
+  `;
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: fromEmail,
+      to: [params.to],
+      subject: `Order Confirmed (#${params.orderNumber}) — SupplyBridge`,
+      html,
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.text();
+    console.error("Resend email error:", err);
+    return { sent: false, reason: err };
+  }
+  return { sent: true };
+}
