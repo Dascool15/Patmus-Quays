@@ -1,4 +1,5 @@
 "use client";
+import MarginSplitSimulator from "./MarginSplitSimulator";
 
 import React, { useState, useEffect } from "react";
 import StripeCardCheckoutModal from "@/components/StripeCardCheckoutModal";
@@ -1167,6 +1168,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
 
         {role === "seller" && (
           <div className="space-y-6">
+            <MarginSplitSimulator products={products} perspective="seller" />
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
               <div>
                 <h1 className="text-2xl font-bold text-slate-900">
