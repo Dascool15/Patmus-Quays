@@ -14,8 +14,8 @@ export async function sendOrderConfirmationEmail(params: {
     return { sent: false, reason: "RESEND_API_KEY missing or invalid recipient" };
   }
 
-  const fromEmail =
-    process.env.RESEND_FROM_EMAIL || "SupplyBridge Orders <onboarding@resend.dev>";
+  const rawFrom = (process.env.RESEND_FROM_EMAIL || "").replace(/^["']+|["']+$/g, "").trim();
+  const fromEmail = rawFrom || "SupplyBridge Orders <orders@updates.patmusquays.com>";
 
   const trackingBlock = params.trackingNumber
     ? `<p style="margin:12px 0;padding:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">

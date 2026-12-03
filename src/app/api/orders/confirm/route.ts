@@ -55,11 +55,12 @@ export async function POST(req: NextRequest) {
       pi.receipt_email ||
       pi.metadata?.guest_email;
 
+    let emailResult: any = { sent: false, reason: "No valid recipient email found" };
     if (resolvedEmail && String(resolvedEmail).includes("@") && (order || guestEmail)) {
       const shipment = Array.isArray(order?.shipments) ? order.shipments[0] : order?.shipments;
       const product = Array.isArray(order?.products) ? order.products[0] : order?.products;
 
-      await sendOrderConfirmationEmail({
+      emailResult = await sendOrderConfirmationEmail({
         to: String(resolvedEmail).trim(),
         orderNumber:
           order?.order_number ||
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ success: true, status: pi.status, emailSentTo: resolvedEmail || null });
+    return NextResponse.json({ success: true, status: pi.status, emailSentTo: resolvedEmail || null, emailResult });
   } catch (err: any) {
     console.error("Order confirmation error:", err);
     return NextResponse.json({ success: false, error: err.message || "Confirmation failed" }, { status: 500 });
