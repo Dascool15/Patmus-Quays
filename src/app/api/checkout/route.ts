@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sendOrderConfirmationEmail } from "@/lib/email";
 import Stripe from "stripe";
 import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/supabase/server";
 
@@ -210,28 +209,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    try {
-      const buyerEmail = savedOrder?.guest_email || savedOrder?.email || savedOrder?.customer_email;
-      if (buyerEmail && String(buyerEmail).includes("@")) {
-        await sendOrderConfirmationEmail({
-          to: String(buyerEmail).trim(),
-          orderNumber:
-            savedOrder?.order_number ||
-            (savedOrder?.id ? String(savedOrder.id).slice(0, 8).toUpperCase() : Date.now().toString(36).toUpperCase()),
-          productTitle: savedOrder?.product_title || productTitle || "SupplyBridge Order",
-          quantity: Number(savedOrder?.quantity || quantity || 1),
-          totalAmount: Number(savedOrder?.total_amount ?? totalAmount ?? 0),
-          trackingNumber: savedOrder?.tracking_number || trackingNumber || undefined,
-          trackingUrl: savedOrder?.tracking_url || labelUrl || undefined,
-          carrier: savedOrder?.carrier || resolvedCarrier || "Shippo Multi-Carrier",
-          shippingAddress: savedOrder?.shipping_address || undefined,
-        });
-      }
-    } catch (mailErr) {
-      console.error("Non-blocking checkout receipt error:", mailErr);
-    }
-
-    return NextResponse.json({
+return NextResponse.json({
       success: true,
       order: savedOrder,
       dbDebug,
