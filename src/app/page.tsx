@@ -14,6 +14,13 @@ export default function LandingPage() {
           </div>
           <div className="flex items-center gap-3">
             <Link
+              href="/apply/wholesaler"
+              className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-amber-300 hover:text-amber-200 px-3 py-2"
+            >
+              <Building2 className="w-4 h-4" />
+              Become a Wholesaler
+            </Link>
+            <Link
               href="/login"
               className="text-sm font-medium text-slate-300 hover:text-white px-3 py-2"
             >
@@ -55,6 +62,13 @@ export default function LandingPage() {
             >
               Create Business or Buyer Account
               <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/apply/wholesaler"
+              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold px-6 py-3.5 rounded-xl flex items-center gap-2 shadow-sm"
+            >
+              Apply as a Wholesaler
+              <Building2 className="w-4 h-4" />
             </Link>
             <Link
               href="/dashboard"
@@ -99,6 +113,14 @@ export default function LandingPage() {
                 </div>
                 <h3 className="font-bold text-slate-900">{item.title}</h3>
                 <p className="text-sm text-slate-600 leading-relaxed">{item.desc}</p>
+                {item.title === "Wholesalers" && (
+                  <Link
+                    href="/apply/wholesaler"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 pt-1"
+                  >
+                    Apply for KYB Onboarding →
+                  </Link>
+                )}
               </div>
             );
           })}

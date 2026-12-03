@@ -146,9 +146,14 @@ export default function PublicShopPage() {
             SupplyBridge Home
           </Link>
           <span className="font-bold text-lg">Public Storefront</span>
-          <Link href="/login" className="text-sm bg-blue-600 hover:bg-blue-700 px-3.5 py-1.5 rounded-lg font-medium">
-            Partner Sign In
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/apply/wholesaler" className="hidden sm:inline text-xs font-semibold text-amber-300 hover:text-amber-200">
+              Become a Wholesaler
+            </Link>
+            <Link href="/login" className="text-sm bg-blue-600 hover:bg-blue-700 px-3.5 py-1.5 rounded-lg font-medium">
+              Partner Sign In
+            </Link>
+          </div>
         </div>
       </header>
 
