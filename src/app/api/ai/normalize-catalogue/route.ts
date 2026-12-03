@@ -52,7 +52,16 @@ export async function POST(req: NextRequest) {
     }
 
     const preferredModel = (process.env.QWEN_MODEL || "qwen-max").trim();
-    const candidateModels = Array.from(new Set([preferredModel, "qwen-max", "qwen-plus", "qwen-turbo"]));
+    const candidateModels = Array.from(new Set([
+      preferredModel,
+      "qwen3-max",
+      "qwen3-plus",
+      "qwen-plus-latest",
+      "qwen3-coder-plus",
+      "qwen-max",
+      "qwen-plus",
+      "qwen-turbo",
+    ]));
 
     const systemPrompt = `You are SupplyBridge Catalogue Normalizer, a UK B2B2C wholesale data extraction engine.
 Extract every distinct product from the supplier text and return ONLY a valid JSON object with a top-level "products" array.
@@ -101,7 +110,11 @@ Each object in "products" MUST use these exact keys:
 
       lastErrorStatus = res.status;
       lastErrorText = await res.text();
-      if (!lastErrorText.includes("AccessDenied.Unpurchased") && res.status !== 404) {
+      if (
+        !lastErrorText.includes("AccessDenied.Unpurchased") &&
+        !lastErrorText.includes("model_not_found") &&
+        res.status !== 404
+      ) {
         break;
       }
     }
