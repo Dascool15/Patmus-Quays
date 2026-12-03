@@ -110,6 +110,7 @@ Each object in "products" MUST use these exact keys:
         body: JSON.stringify({
           model: candidate,
           temperature: 0.1,
+          enable_thinking: false,
           messages: [
             { role: "system", content: systemPrompt },
             {
