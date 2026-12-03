@@ -75,7 +75,9 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <QwenCatalogueBuilder wholesalerId={profile.id} />
+      {(profile.role === "wholesaler" || profile.role === "admin" || profile.role === "managing_director") && (
+        <QwenCatalogueBuilder wholesalerId={profile.id} />
+      )}
       <MarketplacePlatform currentUser={profile} />
     </div>
   );

@@ -127,6 +127,12 @@ export default function MarketplacePlatform({ currentUser }: Props) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [dbConnected, setDbConnected] = useState(false);
 
+  // Inline wholesaler edits & retailer price saving state
+  const [editingProducts, setEditingProducts] = useState<Record<string, { stock: string; wholesalePrice: string }>>({});
+  const [savingProductId, setSavingProductId] = useState<string | null>(null);
+  const [savingRetailId, setSavingRetailId] = useState<string | null>(null);
+  const [dashboardBanner, setDashboardBanner] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
   // Wholesaler quick-add form
   const [newTitle, setNewTitle] = useState("");
   const [newWholesalePrice, setNewWholesalePrice] = useState("");
@@ -166,7 +172,24 @@ export default function MarketplacePlatform({ currentUser }: Props) {
             "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&q=80",
         }));
         setProducts(mapped);
-        setShowcaseIds(mapped.map((m) => m.id));
+        if (currentUser?.id) {
+          const { data: sfRows } = await supabase
+            .from("seller_storefronts")
+            .select("product_id, retail_price, featured")
+            .eq("seller_id", currentUser.id);
+          if (sfRows && sfRows.length > 0) {
+            setShowcaseIds(sfRows.filter((r: any) => r.featured !== false).map((r: any) => r.product_id));
+            const savedPrices: Record<string, number> = {};
+            sfRows.forEach((r: any) => {
+              if (r.retail_price != null) savedPrices[r.product_id] = Number(r.retail_price);
+            });
+            setRetailPrices((prev) => ({ ...prev, ...savedPrices }));
+          } else {
+            setShowcaseIds(mapped.map((m) => m.id));
+          }
+        } else {
+          setShowcaseIds(mapped.map((m) => m.id));
+        }
       }
 
       const { data: orderRows } = await supabase
@@ -207,6 +230,78 @@ export default function MarketplacePlatform({ currentUser }: Props) {
     }
     loadLiveWorkspace();
   }, [supabase, currentUser?.email]);
+
+  const handleUpdateWholesaleSku = async (product: Product) => {
+    const draft = editingProducts[product.id];
+    if (!draft) return;
+    const nextStock = Math.max(0, parseInt(draft.stock, 10) || 0);
+    const nextWholesale = Math.max(0.01, parseFloat(draft.wholesalePrice) || product.wholesalePrice);
+    setSavingProductId(product.id);
+    setDashboardBanner(null);
+
+    try {
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === product.id ? { ...p, stock: nextStock, wholesalePrice: nextWholesale } : p
+        )
+      );
+      if (dbConnected && !product.id.startsWith("prod-")) {
+        const { error } = await supabase
+          .from("products")
+          .update({ stock: nextStock, wholesale_price: nextWholesale })
+          .eq("id", product.id);
+        if (error) throw new Error(error.message);
+      }
+      setEditingProducts((prev) => {
+        const copy = { ...prev };
+        delete copy[product.id];
+        return copy;
+      });
+      setDashboardBanner({ type: "ok", text: `Updated ${product.title} (${nextStock} units @ £${nextWholesale.toFixed(2)}).` });
+    } catch (err: any) {
+      setDashboardBanner({ type: "err", text: err.message || "Failed to update SKU." });
+    } finally {
+      setSavingProductId(null);
+    }
+  };
+
+  const handleArchiveWholesaleSku = async (product: Product) => {
+    setSavingProductId(product.id);
+    try {
+      setProducts((prev) => prev.filter((p) => p.id !== product.id));
+      if (dbConnected && !product.id.startsWith("prod-")) {
+        await supabase.from("products").update({ is_active: false }).eq("id", product.id);
+      }
+      setDashboardBanner({ type: "ok", text: `Archived ${product.title} from active catalogue.` });
+    } finally {
+      setSavingProductId(null);
+    }
+  };
+
+  const handleSaveRetailPrice = async (product: Product) => {
+    const price = retailPrices[product.id] || product.msrp;
+    setSavingRetailId(product.id);
+    setDashboardBanner(null);
+    try {
+      if (dbConnected && currentUser?.id && !product.id.startsWith("prod-")) {
+        const { error } = await supabase.from("seller_storefronts").upsert(
+          {
+            seller_id: currentUser.id,
+            product_id: product.id,
+            retail_price: price,
+            featured: showcaseIds.includes(product.id),
+          },
+          { onConflict: "seller_id,product_id" }
+        );
+        if (error) throw new Error(error.message);
+      }
+      setDashboardBanner({ type: "ok", text: `Saved retail price £${price.toFixed(2)} for ${product.title}.` });
+    } catch (err: any) {
+      setDashboardBanner({ type: "err", text: err.message || "Could not save retail price." });
+    } finally {
+      setSavingRetailId(null);
+    }
+  };
 
   const toggleShowcase = async (productId: string) => {
     const isCurrentlyFeatured = showcaseIds.includes(productId);
@@ -747,44 +842,232 @@ export default function MarketplacePlatform({ currentUser }: Props) {
               </div>
             </div>
 
+            {dashboardBanner && (
+              <div
+                className={`p-3.5 rounded-xl border text-xs font-semibold ${
+                  dashboardBanner.type === "ok"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                    : "bg-rose-50 border-rose-200 text-rose-800"
+                }`}
+              >
+                {dashboardBanner.text}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase">Active SKUs</span>
+                <p className="text-2xl font-bold text-slate-900 mt-1">{products.length}</p>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase">Warehouse Stock</span>
+                <p className="text-2xl font-bold text-blue-600 mt-1">
+                  {products.reduce((acc, p) => acc + (Number(p.stock) || 0), 0).toLocaleString()} units
+                </p>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase">Orders to Fulfill</span>
+                <p className="text-2xl font-bold text-amber-600 mt-1">
+                  {orders.filter((o) => o.shipmentStatus !== "delivered").length}
+                </p>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase">Wholesale Payouts</span>
+                <p className="text-2xl font-bold text-emerald-600 mt-1">
+                  £{orders.reduce((acc, o) => acc + (Number(o.wholesaleCut) || 0), 0).toFixed(2)}
+                </p>
+              </div>
+            </div>
+
+            {orders.filter((o) => o.shipmentStatus !== "delivered").length > 0 && (
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold text-slate-900">
+                    Active Warehouse Dispatch Queue
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setRole("logistics")}
+                    className="text-xs font-semibold text-blue-600 hover:underline"
+                  >
+                    Open Full Split Ledger →
+                  </button>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {orders
+                    .filter((o) => o.shipmentStatus !== "delivered")
+                    .slice(0, 5)
+                    .map((ord) => (
+                      <div
+                        key={ord.id}
+                        className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <span className="font-mono font-bold text-blue-600 mr-2">
+                            {ord.orderNumber}
+                          </span>
+                          <span className="font-semibold text-slate-900">{ord.productTitle}</span>
+                          <span className="text-slate-500 ml-2">
+                            (Qty {ord.quantity} • Payout £{ord.wholesaleCut.toFixed(2)})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-700">
+                            {ord.trackingNumber}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full font-bold uppercase bg-amber-100 text-amber-800">
+                            {ord.shipmentStatus.replace(/_/g, " ")}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => advanceShipment(ord.id, ord.trackingNumber)}
+                            className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1 rounded-lg font-semibold"
+                          >
+                            Advance Dispatch
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {products.map((p) => (
-                <div
-                  key={p.id}
-                  className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm"
-                >
-                  <img
-                    src={p.imageUrl}
-                    alt={p.title}
-                    className="w-full h-44 object-cover"
-                  />
-                  <div className="p-5 space-y-3">
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-mono">{p.sku}</span>
-                      <span className="bg-slate-100 px-2 py-0.5 rounded">{p.erpSource}</span>
-                    </div>
-                    <h3 className="font-bold text-slate-900">{p.title}</h3>
-                    <div className="flex items-baseline justify-between pt-2 border-t border-slate-100">
-                      <div>
-                        <span className="text-xs text-slate-500 block">Wholesale Cost</span>
-                        <span className="text-lg font-bold text-blue-600">
-                          £{p.wholesalePrice.toFixed(2)}
-                        </span>
+              {products.map((p) => {
+                const draft = editingProducts[p.id];
+                const isEditing = Boolean(draft);
+                return (
+                  <div
+                    key={p.id}
+                    className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col"
+                  >
+                    <img
+                      src={p.imageUrl}
+                      alt={p.title}
+                      className="w-full h-44 object-cover"
+                    />
+                    <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span className="font-mono">{p.sku}</span>
+                          <span className="bg-slate-100 px-2 py-0.5 rounded">{p.erpSource}</span>
+                        </div>
+                        <h3 className="font-bold text-slate-900">{p.title}</h3>
                       </div>
-                      <div className="text-right">
-                        <span className="text-xs text-slate-500 block">MSRP</span>
-                        <span className="text-sm font-semibold text-slate-700">
-                          £{p.msrp.toFixed(2)}
-                        </span>
+
+                      <div className="space-y-3">
+                        <div className="flex items-baseline justify-between pt-2 border-t border-slate-100">
+                          <div>
+                            <span className="text-xs text-slate-500 block">Wholesale Cost</span>
+                            {isEditing ? (
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={draft.wholesalePrice}
+                                onChange={(e) =>
+                                  setEditingProducts((prev) => ({
+                                    ...prev,
+                                    [p.id]: { ...draft, wholesalePrice: e.target.value },
+                                  }))
+                                }
+                                className="w-24 mt-0.5 px-2 py-1 border border-blue-400 rounded text-sm font-bold text-blue-700"
+                              />
+                            ) : (
+                              <span className="text-lg font-bold text-blue-600">
+                                £{p.wholesalePrice.toFixed(2)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-right">
+                            <span className="text-xs text-slate-500 block">MSRP</span>
+                            <span className="text-sm font-semibold text-slate-700">
+                              £{p.msrp.toFixed(2)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="text-xs text-slate-500 flex items-center justify-between pt-1">
+                          <span>Warehouse: {p.originWarehouse}</span>
+                          {isEditing ? (
+                            <label className="flex items-center gap-1 font-semibold text-slate-700">
+                              Stock:
+                              <input
+                                type="number"
+                                value={draft.stock}
+                                onChange={(e) =>
+                                  setEditingProducts((prev) => ({
+                                    ...prev,
+                                    [p.id]: { ...draft, stock: e.target.value },
+                                  }))
+                                }
+                                className="w-20 px-2 py-0.5 border border-blue-400 rounded text-right"
+                              />
+                            </label>
+                          ) : (
+                            <span className={p.stock < 25 ? "text-amber-600 font-bold" : ""}>
+                              Stock: {p.stock}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                          {isEditing ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={savingProductId === p.id}
+                                onClick={() => handleUpdateWholesaleSku(p)}
+                                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-1.5 px-3 rounded-lg"
+                              >
+                                {savingProductId === p.id ? "Saving..." : "Save Changes"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingProducts((prev) => {
+                                    const copy = { ...prev };
+                                    delete copy[p.id];
+                                    return copy;
+                                  })
+                                }
+                                className="text-xs text-slate-500 hover:text-slate-800 px-2 py-1.5"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingProducts((prev) => ({
+                                    ...prev,
+                                    [p.id]: {
+                                      stock: String(p.stock),
+                                      wholesalePrice: String(p.wholesalePrice),
+                                    },
+                                  }))
+                                }
+                                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold py-1.5 px-3 rounded-lg"
+                              >
+                                Edit Price / Stock
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingProductId === p.id}
+                                onClick={() => handleArchiveWholesaleSku(p)}
+                                className="text-xs text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg font-medium"
+                              >
+                                Archive
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    <div className="text-xs text-slate-500 flex items-center justify-between pt-1">
-                      <span>Warehouse: {p.originWarehouse}</span>
-                      <span>Stock: {p.stock}</span>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -794,35 +1077,88 @@ export default function MarketplacePlatform({ currentUser }: Props) {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
               <div>
                 <h1 className="text-2xl font-bold text-slate-900">
-                  Seller Storefront Curation
+                  Retailer Storefront &amp; Margin Control
                 </h1>
                 <p className="text-slate-600 text-sm mt-1">
-                  Select discounted wholesaler products to feature in your storefront and set your retail margin.
+                  Curate verified wholesaler inventory, set your retail markup, and sync live listings to your storefront.
                 </p>
               </div>
-              <button
-                onClick={() => setRole("customer")}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 self-start"
+              <div className="flex flex-wrap items-center gap-2.5">
+                <a
+                  href="/shop"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-slate-100 hover:bg-slate-200 text-slate-800 px-4 py-2.5 rounded-xl text-sm font-semibold"
+                >
+                  Open Public /shop ↗
+                </a>
+                <button
+                  onClick={() => setRole("customer")}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2"
+                >
+                  Preview Storefront ({showcaseIds.length} items)
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {dashboardBanner && (
+              <div
+                className={`p-3.5 rounded-xl border text-xs font-semibold ${
+                  dashboardBanner.type === "ok"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                    : "bg-rose-50 border-rose-200 text-rose-800"
+                }`}
               >
-                Preview Live Storefront ({showcaseIds.length} items)
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                {dashboardBanner.text}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase">Featured SKUs</span>
+                <p className="text-2xl font-bold text-blue-600 mt-1">
+                  {showcaseIds.length} / {products.length}
+                </p>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase">Avg Net Margin</span>
+                <p className="text-2xl font-bold text-slate-900 mt-1">
+                  {products.length > 0
+                    ? (
+                        products.reduce((acc, p) => {
+                          const sp = retailPrices[p.id] || p.msrp;
+                          const net = sp - p.wholesalePrice - sp * 0.05;
+                          return acc + (sp > 0 ? (net / sp) * 100 : 0);
+                        }, 0) / products.length
+                      ).toFixed(1)
+                    : "0.0"}
+                  %
+                </p>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase">Storefront Orders</span>
+                <p className="text-2xl font-bold text-slate-900 mt-1">{orders.length}</p>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase">Realized Net Profit</span>
+                <p className="text-2xl font-bold text-emerald-600 mt-1">
+                  £{orders.reduce((acc, o) => acc + (Number(o.sellerMargin) || 0), 0).toFixed(2)}
+                </p>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {products.map((p) => {
                 const isSelected = showcaseIds.includes(p.id);
                 const sellerPrice = retailPrices[p.id] || p.msrp;
-                const netMargin = (
-                  sellerPrice -
-                  p.wholesalePrice -
-                  sellerPrice * 0.05
-                ).toFixed(2);
+                const rawNetMargin = sellerPrice - p.wholesalePrice - sellerPrice * 0.05;
+                const marginPct = sellerPrice > 0 ? (rawNetMargin / sellerPrice) * 100 : 0;
 
                 return (
                   <div
                     key={p.id}
-                    className={`bg-white rounded-2xl border-2 transition overflow-hidden shadow-sm ${
+                    className={`bg-white rounded-2xl border-2 transition overflow-hidden shadow-sm flex flex-col ${
                       isSelected ? "border-blue-600" : "border-slate-200"
                     }`}
                   >
@@ -831,58 +1167,75 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                       alt={p.title}
                       className="w-full h-44 object-cover"
                     />
-                    <div className="p-5 space-y-4">
+                    <div className="p-5 space-y-4 flex-1 flex flex-col justify-between">
                       <div>
-                        <span className="text-xs font-medium text-blue-600">
-                          {p.wholesalerName}
-                        </span>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-blue-600">{p.wholesalerName}</span>
+                          <span className="text-slate-500">{p.stock} in stock</span>
+                        </div>
                         <h3 className="font-bold text-slate-900 mt-0.5">{p.title}</h3>
                       </div>
 
-                      <div className="bg-slate-50 p-3 rounded-xl space-y-2 text-sm">
-                        <div className="flex justify-between text-slate-600">
-                          <span>Wholesale Cost:</span>
-                          <span className="font-semibold">£{p.wholesalePrice.toFixed(2)}</span>
+                      <div className="space-y-3">
+                        <div className="bg-slate-50 p-3 rounded-xl space-y-2 text-sm">
+                          <div className="flex justify-between text-slate-600">
+                            <span>Wholesale Cost:</span>
+                            <span className="font-semibold">£{p.wholesalePrice.toFixed(2)}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-slate-600">Your Retail Price (£):</span>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                step="0.50"
+                                value={sellerPrice}
+                                onChange={(e) =>
+                                  setRetailPrices({
+                                    ...retailPrices,
+                                    [p.id]: parseFloat(e.target.value) || p.wholesalePrice,
+                                  })
+                                }
+                                className="w-24 text-right font-bold border border-slate-300 rounded px-2 py-1 bg-white"
+                              />
+                              <button
+                                type="button"
+                                disabled={savingRetailId === p.id}
+                                onClick={() => handleSaveRetailPrice(p)}
+                                className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                              >
+                                {savingRetailId === p.id ? "..." : "Save"}
+                              </button>
+                            </div>
+                          </div>
+                          <div
+                            className={`flex justify-between font-semibold pt-1 border-t border-slate-200 ${
+                              rawNetMargin >= 0 ? "text-emerald-700" : "text-rose-600"
+                            }`}
+                          >
+                            <span>Your Net Profit ({marginPct.toFixed(0)}%):</span>
+                            <span>£{rawNetMargin.toFixed(2)}</span>
+                          </div>
                         </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-600">Your Retail Price (£):</span>
-                          <input
-                            type="number"
-                            step="0.50"
-                            value={sellerPrice}
-                            onChange={(e) =>
-                              setRetailPrices({
-                                ...retailPrices,
-                                [p.id]: parseFloat(e.target.value) || p.wholesalePrice,
-                              })
-                            }
-                            className="w-24 text-right font-bold border border-slate-300 rounded px-2 py-1 bg-white"
-                          />
-                        </div>
-                        <div className="flex justify-between text-emerald-700 font-semibold pt-1 border-t border-slate-200">
-                          <span>Your Net Profit:</span>
-                          <span>£{netMargin}</span>
-                        </div>
-                      </div>
 
-                      <button
-                        onClick={() => toggleShowcase(p.id)}
-                        className={`w-full py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition ${
-                          isSelected
-                            ? "bg-emerald-600 text-white"
-                            : "bg-slate-900 hover:bg-slate-800 text-white"
-                        }`}
-                      >
-                        {isSelected ? (
-                          <>
-                            <Check className="w-4 h-4" /> Featured in Your Store
-                          </>
-                        ) : (
-                          <>
-                            <Plus className="w-4 h-4" /> Add to My Showcase
-                          </>
-                        )}
-                      </button>
+                        <button
+                          onClick={() => toggleShowcase(p.id)}
+                          className={`w-full py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition ${
+                            isSelected
+                              ? "bg-emerald-600 text-white"
+                              : "bg-slate-900 hover:bg-slate-800 text-white"
+                          }`}
+                        >
+                          {isSelected ? (
+                            <>
+                              <Check className="w-4 h-4" /> Featured in Your Store
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="w-4 h-4" /> Add to My Showcase
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
