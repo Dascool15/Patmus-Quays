@@ -8,7 +8,7 @@ import { ShoppingBag, ArrowLeft, CheckCircle2, Truck, ShieldCheck } from "lucide
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "");
 
-function GuestCardForm({ clientSecret, onSuccess }: { clientSecret: string; onSuccess: () => void }) {
+function GuestCardForm({ clientSecret, onSuccess }: { clientSecret: string; onSuccess: (paymentIntentId: string) => Promise<void> | void }) {
   const stripe = useStripe();
   const elements = useElements();
   const [paying, setPaying] = useState(false);
@@ -26,7 +26,7 @@ function GuestCardForm({ clientSecret, onSuccess }: { clientSecret: string; onSu
     });
     setPaying(false);
     if (error) setErr(error.message || "Payment failed");
-    else if (paymentIntent?.status === "succeeded") onSuccess();
+    else if (paymentIntent?.status === "succeeded") { await onSuccess(paymentIntent.id); }
   };
 
   return (
@@ -215,7 +215,26 @@ export default function PublicShopPage() {
 
                   {clientSecret && (
                     <Elements stripe={stripePromise} options={{ clientSecret }}>
-                      <GuestCardForm clientSecret={clientSecret} onSuccess={() => setPaid(true)} />
+                      <GuestCardForm clientSecret={clientSecret} onSuccess={async (paymentIntentId: string) => {
+    try {
+      await fetch("/api/orders/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          paymentIntentId,
+          guestEmail: address.email,
+          productTitle: selected?.title,
+          quantity: qty,
+          totalAmount: Number(selected?.msrp || selected?.retail_price || selected?.wholesale_price || 0) * qty,
+          trackingNumber: tracking,
+          shippingAddress: address,
+        }),
+      });
+    } catch (e) {
+      console.error("Receipt confirmation trigger error:", e);
+    }
+    setPaid(true);
+  }} />
                     </Elements>
                   )}
                 </>

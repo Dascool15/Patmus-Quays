@@ -136,7 +136,9 @@ export async function POST(req: NextRequest) {
         payment_method_types:
           paymentMethod === "bank_transfer" ? ["customer_balance"] : ["card"],
         transfer_group: transferGroup,
+        receipt_email: deliveryAddress?.email || user?.email || undefined,
         metadata: {
+          guest_email: deliveryAddress?.email || user?.email || "",
           productTitle,
           quantity: String(quantity),
           wholesaleCutCents: String(wholesaleCutCents),
