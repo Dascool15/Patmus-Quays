@@ -40,10 +40,15 @@ export default function LandingPage() {
 
       <main className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-16">
         <div className="text-center max-w-3xl mx-auto space-y-6">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-blue-100 text-blue-800 px-3 py-1 rounded-full">
-            <ShieldCheck className="w-4 h-4" />
-            Connected B2B2C Commerce, Banking & Courier Infrastructure
-          </span>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-blue-100 text-blue-800 px-3 py-1 rounded-full">
+              <ShieldCheck className="w-4 h-4" />
+              Connected B2B2C Commerce, Banking & Courier Infrastructure
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-full">
+              £0 Onboarding Fees • Free for Retailers &amp; Suppliers
+            </span>
+          </div>
           <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
             Connect Wholesalers, Sellers & Buyers on One Automated Rail
           </h1>

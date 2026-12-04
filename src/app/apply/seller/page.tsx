@@ -52,12 +52,17 @@ export default function SellerApplyPage() {
 
       <main className="max-w-4xl mx-auto px-4 py-10 space-y-8">
         <div className="bg-slate-900 text-white rounded-2xl p-8 space-y-4">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-600/30 text-emerald-300 border border-emerald-500/40">
-            <Store className="w-3.5 h-3.5" /> Zero-Inventory B2B2C Retail Network
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-600/30 text-emerald-300 border border-emerald-500/40">
+              <Store className="w-3.5 h-3.5" /> Zero-Inventory B2B2C Retail Network
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
+              £0 Onboarding &amp; Storefront Setup Fees
+            </span>
+          </div>
           <h1 className="text-3xl font-extrabold">Sell Verified Wholesale Stock Without Holding Inventory</h1>
           <p className="text-slate-300 text-sm max-w-2xl">
-            Curate verified UK &amp; global wholesale SKUs, set your own retail margins, and let supplier warehouses dispatch directly to your buyers with automated Shippo tracking and Stripe Connect payouts.
+            Join for free with <strong>£0 onboarding fees</strong>. Curate verified UK &amp; global wholesale SKUs, set your own retail margins, and let supplier warehouses dispatch directly to your buyers with automated Shippo tracking and Stripe Connect payouts.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-xs">
             <div className="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700 flex items-start gap-2.5">

@@ -88,12 +88,17 @@ export default function WholesalerApplyPage() {
 
       <main className="max-w-4xl mx-auto px-4 py-10 space-y-8">
         <div className="bg-slate-900 text-white rounded-2xl p-8 space-y-4">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-blue-600/30 text-blue-300 border border-blue-500/40">
-            <Building2 className="w-3.5 h-3.5" /> Verified UK &amp; Global Supplier Network
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-blue-600/30 text-blue-300 border border-blue-500/40">
+              <Building2 className="w-3.5 h-3.5" /> Verified UK &amp; Global Supplier Network
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+              £0 Onboarding &amp; Catalogue Listing Fees
+            </span>
+          </div>
           <h1 className="text-3xl font-extrabold">Supply Your Wholesale Stock to Active Retailers</h1>
           <p className="text-slate-300 text-sm max-w-2xl">
-            Open to UK, EU, US, and international wholesalers. Convert raw price sheets via our Qwen AI Catalogue Builder, receive automated Shippo dispatch waybills, and get paid via Stripe Connect split settlements.
+            Open to UK, EU, US, and international wholesalers with <strong>£0 onboarding fees</strong> and zero catalogue upload charges. Convert raw price sheets via our Qwen AI Catalogue Builder, receive automated Shippo dispatch waybills, and get paid via Stripe Connect split settlements.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-xs">
             <div className="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700 flex items-start gap-2.5">
