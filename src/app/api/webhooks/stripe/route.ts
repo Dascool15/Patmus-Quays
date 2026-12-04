@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendOrderConfirmationEmail } from "@/lib/email";
+import { sendSlackAlert } from "@/lib/slack";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 
@@ -38,6 +39,18 @@ export async function POST(req: NextRequest) {
       .from("profiles")
       .update({ kyb_verified: isVerified, updated_at: new Date().toISOString() })
       .eq("stripe_connect_account_id", acct.id);
+
+    if (isVerified) {
+      await sendSlackAlert({
+        emoji: ":white_check_mark:",
+        title: "Supplier KYB Verified",
+        fields: [
+          { label: "Connect Account", value: acct.id },
+          { label: "Email", value: acct.email || "N/A" },
+        ],
+        footer: "Stripe Connect • SupplyBridge Ops",
+      });
+    }
   }
 
   if (event.type === "payment_intent.succeeded" && supabaseAdmin) {
@@ -60,22 +73,39 @@ export async function POST(req: NextRequest) {
       pi.metadata?.guest_email ||
       pi.metadata?.email;
 
+    const shipment = Array.isArray(order?.shipments) ? order.shipments[0] : order?.shipments;
+    const product = Array.isArray(order?.products) ? order.products[0] : order?.products;
+    const orderNumber =
+      order?.order_number ||
+      (order?.id ? String(order.id).slice(0, 8).toUpperCase() : pi.id.slice(-8).toUpperCase());
+    const productTitle =
+      order?.product_title ||
+      product?.title ||
+      pi.metadata?.product_title ||
+      "SupplyBridge Wholesale Order";
+    const quantity = Number(order?.quantity || pi.metadata?.quantity || 1);
+    const totalAmount = Number(order?.total_amount ?? pi.amount / 100);
+
+    await sendSlackAlert({
+      emoji: ":moneybag:",
+      title: `New Paid Order #${orderNumber}`,
+      fields: [
+        { label: "Product", value: `${productTitle} (x${quantity})` },
+        { label: "Amount", value: `£${totalAmount.toFixed(2)}` },
+        { label: "Buyer", value: String(buyerEmail || "Guest") },
+        { label: "Carrier", value: order?.carrier || shipment?.carrier || "Shippo Multi-Carrier" },
+      ],
+      footer: "Stripe PaymentIntent • SupplyBridge Ops",
+    });
+
     if (buyerEmail && String(buyerEmail).includes("@")) {
-      const shipment = Array.isArray(order?.shipments) ? order.shipments[0] : order?.shipments;
-      const product = Array.isArray(order?.products) ? order.products[0] : order?.products;
       try {
         await sendOrderConfirmationEmail({
           to: String(buyerEmail).trim(),
-          orderNumber:
-            order?.order_number ||
-            (order?.id ? String(order.id).slice(0, 8).toUpperCase() : pi.id.slice(-8).toUpperCase()),
-          productTitle:
-            order?.product_title ||
-            product?.title ||
-            pi.metadata?.product_title ||
-            "SupplyBridge Wholesale Order",
-          quantity: Number(order?.quantity || pi.metadata?.quantity || 1),
-          totalAmount: Number(order?.total_amount ?? pi.amount / 100),
+          orderNumber,
+          productTitle,
+          quantity,
+          totalAmount,
           trackingNumber: order?.tracking_number || shipment?.tracking_number || undefined,
           trackingUrl: order?.tracking_url || shipment?.label_url || undefined,
           carrier: order?.carrier || shipment?.carrier || "Shippo Multi-Carrier",
@@ -96,6 +126,17 @@ export async function POST(req: NextRequest) {
         updated_at: new Date().toISOString(),
       })
       .eq("stripe_payment_intent_id", pi.id);
+
+    await sendSlackAlert({
+      emoji: ":warning:",
+      title: "Stripe Payment Failed",
+      fields: [
+        { label: "PaymentIntent", value: pi.id },
+        { label: "Amount", value: `£${(pi.amount / 100).toFixed(2)}` },
+        { label: "Reason", value: pi.last_payment_error?.message || "Card declined" },
+      ],
+      footer: "Stripe Webhook • SupplyBridge Ops",
+    });
   }
 
   if (event.type === "checkout.session.completed" && supabaseAdmin) {
@@ -120,18 +161,35 @@ export async function POST(req: NextRequest) {
         session.customer_details?.email ||
         session.customer_email;
 
+      const shipment = Array.isArray(order?.shipments) ? order.shipments[0] : order?.shipments;
+      const product = Array.isArray(order?.products) ? order.products[0] : order?.products;
+      const orderNumber =
+        order?.order_number ||
+        (order?.id ? String(order.id).slice(0, 8).toUpperCase() : orderId.slice(0, 8).toUpperCase());
+      const productTitle = order?.product_title || product?.title || "SupplyBridge Wholesale Order";
+      const quantity = Number(order?.quantity || 1);
+      const totalAmount = Number(order?.total_amount ?? (session.amount_total ? session.amount_total / 100 : 0));
+
+      await sendSlackAlert({
+        emoji: ":moneybag:",
+        title: `New Checkout Order #${orderNumber}`,
+        fields: [
+          { label: "Product", value: `${productTitle} (x${quantity})` },
+          { label: "Amount", value: `£${totalAmount.toFixed(2)}` },
+          { label: "Buyer", value: String(buyerEmail || "Guest") },
+          { label: "Carrier", value: order?.carrier || shipment?.carrier || "Shippo Multi-Carrier" },
+        ],
+        footer: "Stripe Checkout • SupplyBridge Ops",
+      });
+
       if (buyerEmail && String(buyerEmail).includes("@")) {
-        const shipment = Array.isArray(order?.shipments) ? order.shipments[0] : order?.shipments;
-        const product = Array.isArray(order?.products) ? order.products[0] : order?.products;
         try {
           await sendOrderConfirmationEmail({
             to: String(buyerEmail).trim(),
-            orderNumber:
-              order?.order_number ||
-              (order?.id ? String(order.id).slice(0, 8).toUpperCase() : orderId.slice(0, 8).toUpperCase()),
-            productTitle: order?.product_title || product?.title || "SupplyBridge Wholesale Order",
-            quantity: Number(order?.quantity || 1),
-            totalAmount: Number(order?.total_amount ?? (session.amount_total ? session.amount_total / 100 : 0)),
+            orderNumber,
+            productTitle,
+            quantity,
+            totalAmount,
             trackingNumber: order?.tracking_number || shipment?.tracking_number || undefined,
             trackingUrl: order?.tracking_url || shipment?.label_url || undefined,
             carrier: order?.carrier || shipment?.carrier || "Shippo Multi-Carrier",

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/supabase/server";
+import { sendSlackAlert } from "@/lib/slack";
 
 function resolveDashscopeUrl() {
   const raw = (process.env.DASHSCOPE_BASE_URL || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1").trim().replace(/\/+$/, "");
@@ -222,6 +223,19 @@ Each object in "products" MUST use these exact keys:
         insertedProducts = data;
       }
     }
+
+    const reviewCount = complianceSummary.filter((c) => c.compliance_status === "review_required").length;
+    await sendSlackAlert({
+      emoji: ":robot_face:",
+      title: `Qwen Catalogue Normalized (${normalizedProducts.length} SKU${normalizedProducts.length === 1 ? "" : "s"})`,
+      fields: [
+        { label: "Model", value: model },
+        { label: "Source", value: erpSource },
+        { label: "Compliance Review", value: `${reviewCount} flagged / ${normalizedProducts.length - reviewCount} cleared` },
+        { label: "Supabase Insert", value: autoInsert ? (dbError ? `Error: ${dbError}` : `${insertedProducts?.length || 0} saved`) : "Preview only" },
+      ],
+      footer: "Alibaba Cloud Model Studio • SupplyBridge Ops",
+    });
 
     return NextResponse.json({
       success: true,

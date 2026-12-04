@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/server";
 import { sendCustomerTrackingEmail } from "@/lib/email";
+import { sendSlackAlert } from "@/lib/slack";
 
 function resolveOriginAddress(warehouse?: string) {
   const hub = (warehouse || "").toLowerCase();
@@ -214,6 +215,18 @@ export async function POST(req: NextRequest) {
         shippingAddress: formattedAddress || undefined,
       });
     }
+
+    await sendSlackAlert({
+      emoji: ":label:",
+      title: `Shipping Label Purchased #${order.order_number || String(order.id).slice(0, 8).toUpperCase()}`,
+      fields: [
+        { label: "Product", value: `${prod?.title || "SupplyBridge Order"} (x${Number(order.quantity || 1)})` },
+        { label: "Carrier", value: resolvedCarrier },
+        { label: "Tracking", value: trackingNumber },
+        { label: "Rate", value: `${rate.currency || "GBP"} ${rate.amount}` },
+      ],
+      footer: "Shippo Label API • SupplyBridge Ops",
+    });
 
     return NextResponse.json({
       success: true,

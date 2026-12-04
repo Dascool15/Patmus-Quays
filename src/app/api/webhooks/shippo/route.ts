@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/server";
 import { sendCustomerTrackingEmail } from "@/lib/email";
+import { sendSlackAlert } from "@/lib/slack";
 
 const STATUS_MAP: Record<string, string> = {
   PRE_TRANSIT: "label_generated",
@@ -99,6 +100,29 @@ export async function POST(req: NextRequest) {
           if (emailRes?.sent) buyerEmailSentTo = String(customerEmail).trim();
         }
       }
+    }
+
+    if (["in_transit", "delivered", "exception"].includes(status)) {
+      const emojiMap: Record<string, string> = {
+        in_transit: ":truck:",
+        delivered: ":package:",
+        exception: ":rotating_light:",
+      };
+      const titleMap: Record<string, string> = {
+        in_transit: "Shipment Dispatched (In Transit)",
+        delivered: "Shipment Delivered",
+        exception: "Shipment Delivery Exception",
+      };
+      await sendSlackAlert({
+        emoji: emojiMap[status] || ":truck:",
+        title: titleMap[status] || `Shipment Update: ${status}`,
+        fields: [
+          { label: "Tracking", value: trackingNumber },
+          { label: "Carrier", value: existing?.carrier || data?.carrier || "Shippo Carrier" },
+          { label: "Details", value: trackingStatus?.status_details || rawStatus },
+        ],
+        footer: "Shippo Webhook • SupplyBridge Ops",
+      });
     }
 
     return NextResponse.json({
