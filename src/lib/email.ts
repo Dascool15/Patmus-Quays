@@ -256,3 +256,76 @@ export async function sendCustomerTrackingEmail(params: {
   }
   return { sent: true };
 }
+
+export async function sendWelcomeEmail(params: {
+  to: string;
+  fullName?: string;
+  role?: string;
+  companyName?: string | null;
+}) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || !params.to || !params.to.includes("@")) {
+    return { sent: false, reason: "RESEND_API_KEY missing or invalid recipient" };
+  }
+
+  const cleanedFrom = (process.env.RESEND_FROM_EMAIL || "")
+    .replace(/[\r\n\t]/g, "")
+    .replace(/^["']+|["']+$/g, "")
+    .trim();
+  const validFormat = /^([^<>]+<[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+>|[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+)$/.test(cleanedFrom);
+  const fromEmail = validFormat ? cleanedFrom : "SupplyBridge <onboarding@resend.dev>";
+
+  const name = (params.fullName || "Partner").trim();
+  const roleLabel =
+    params.role === "wholesaler"
+      ? "Wholesaler Supplier"
+      : params.role === "seller"
+      ? "Retailer / Dropship Partner"
+      : "SupplyBridge Member";
+
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://patmus-quays.vercel.app").replace(/\/$/, "");
+
+  const html = `<div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+    <div style="background:#0f172a;color:#fff;padding:22px 24px;">
+      <h2 style="margin:0;font-size:19px;">Welcome to SupplyBridge</h2>
+      <p style="margin:4px 0 0;font-size:12px;color:#94a3b8;">Patmus Quays B2B2C Distribution Infrastructure • ${roleLabel}</p>
+    </div>
+    <div style="padding:24px;line-height:1.6;">
+      <p>Hi <strong>${name}</strong>,</p>
+      <p>Your <strong>SupplyBridge</strong> account${params.companyName ? ` for <strong>${params.companyName}</strong>` : ""} is ready.</p>
+      <div style="margin:18px 0;padding:14px 16px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+        <strong>Your Next Steps:</strong>
+        <ul style="margin:8px 0 0;padding-left:18px;">
+          <li><strong>Wholesalers:</strong> Upload your CSV/PDF trade sheet into the Qwen AI Catalogue Builder with £0 onboarding fees.</li>
+          <li><strong>Retailers:</strong> Browse verified UK wholesale SKUs, set retail margins, and connect Stripe Payouts.</li>
+        </ul>
+      </div>
+      <p style="margin-top:20px;">
+        <a href="${siteUrl}/dashboard" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:bold;font-size:14px;">Open Your Workspace →</a>
+      </p>
+      <p style="margin-top:20px;font-size:12px;color:#64748b;">Operated by Patmus Quays • ${siteUrl}</p>
+    </div>
+  </div>`;
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: fromEmail,
+      to: [params.to.trim()],
+      subject: `Welcome to SupplyBridge — Your ${roleLabel} Workspace is Ready`,
+      html,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    console.error("Resend welcome email error:", res.status, errText);
+    return { sent: false, reason: errText };
+  }
+
+  return { sent: true };
+}

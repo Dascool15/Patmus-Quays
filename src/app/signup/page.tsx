@@ -97,6 +97,17 @@ export default function SignupPage() {
       return;
     }
 
+    fetch("/api/auth/welcome", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        fullName: fullName.trim(),
+        role: selectedRole,
+        companyName: activeRoleConfig.requiresCompany ? companyName.trim() : null,
+      }),
+    }).catch(() => {});
+
     if (data.session) {
       router.push("/dashboard");
       router.refresh();
