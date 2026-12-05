@@ -214,7 +214,7 @@ Each object in "products" MUST use these exact keys:
       const adminSupabase = createAdminSupabaseClient();
       const { data, error } = await adminSupabase
         .from("products")
-        .insert(normalizedProducts)
+        .upsert(normalizedProducts, { onConflict: "wholesaler_id,sku" })
         .select();
 
       if (error) {
