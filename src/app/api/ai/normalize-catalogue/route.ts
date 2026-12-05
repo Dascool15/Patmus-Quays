@@ -94,6 +94,7 @@ Each object in "products" MUST use these exact keys:
 - "stock": integer (available units; default to 100 if unspecified)
 - "origin_warehouse": string (use "${originWarehouse}" unless a specific UK hub is mentioned)
 - "description": string (concise 1-2 sentence merchandising description highlighting key specs and commercial value)
+- "image_url": string or null (extract any http/https product photo URL from the supplier row if present, otherwise null)
 - "compliance_status": string ("cleared" or "review_required" — flag "review_required" for branded trademarked goods needing IP authorization, lithium batteries/mains electronics needing UKCA/CE/WEEE docs, cosmetics/ingestibles, or restricted items)
 - "compliance_note": string (brief UK compliance note, e.g. "UKCA/WEEE check recommended" or "Standard general merchandise — cleared")`;
 
@@ -204,6 +205,7 @@ Each object in "products" MUST use these exact keys:
         default_logistics_partner: logisticsPartner,
         is_active: isActive,
         description: String(item.description || "").trim(),
+        image_url: typeof item.image_url === "string" && /^https?:\/\//i.test(item.image_url.trim()) ? item.image_url.trim() : null,
       };
     });
 
