@@ -1,24 +1,30 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://patmus-quays.vercel.app";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://patmusquays.com";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "SupplyBridge | UK & Global B2B2C Wholesale, Seller & Logistics Network",
-    template: "%s | SupplyBridge",
+    default: "Patmus Quays | SupplyBridge B2B2C Wholesale & Retail Network",
+    template: "%s | Patmus Quays",
   },
   description:
-    "Verified B2B2C marketplace connecting UK & global wholesalers with zero-inventory retailers, automated Stripe Connect split payouts, and real-time Shippo tracking.",
+    "Patmus Quays Ltd — Verified UK & global B2B2C distribution connecting wholesalers with zero-inventory retailers, automated Stripe Connect payouts, and live Shippo tracking.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/brand/patmus-quays-icon-512.png", type: "image/png" },
+    ],
+    apple: "/brand/patmus-quays-icon-512.png",
+  },
   keywords: [
+    "Patmus Quays",
+    "SupplyBridge",
     "B2B2C marketplace",
     "UK wholesale dropshipping",
     "verified suppliers",
-    "TikTok Shop suppliers UK",
-    "eBay wholesale feed",
     "Stripe Connect split payouts",
-    "SupplyBridge",
   ],
   alternates: {
     canonical: "/",
@@ -27,16 +33,18 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_GB",
     url: SITE_URL,
-    siteName: "SupplyBridge",
-    title: "SupplyBridge | UK & Global B2B2C Wholesale & Retail Network",
+    siteName: "Patmus Quays — SupplyBridge",
+    title: "Patmus Quays | UK & Global B2B2C Wholesale & Retail Network",
     description:
       "Source verified wholesale stock with zero upfront inventory, automated courier dispatch, and instant split settlements.",
+    images: ["/brand/patmus-quays-logo.png"],
   },
   twitter: {
     card: "summary_large_image",
-    title: "SupplyBridge | B2B2C Wholesale, Seller & Logistics Network",
+    title: "Patmus Quays | B2B2C Wholesale, Seller & Logistics Network",
     description:
       "Verified UK & cross-border wholesale catalog, zero-inventory retail storefronts, and live Shippo parcel telemetry.",
+    images: ["/brand/patmus-quays-logo.png"],
   },
   robots: {
     index: true,

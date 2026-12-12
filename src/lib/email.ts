@@ -34,7 +34,7 @@ export async function sendOrderConfirmationEmail(params: {
 
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-      <div style="background:#0f172a;color:#ffffff;padding:20px 24px;">
+      <div style="background:#0B2239;color:#ffffff;padding:20px 24px;border-bottom:3px solid #C29545;"><div style="display:inline-block;background:#F5F4F0;padding:6px 12px;border-radius:8px;margin-bottom:10px;"><img src="https://patmusquays.com/brand/patmus-quays-sig.png" alt="Patmus Quays Ltd" width="120" style="display:block;border:0;height:auto;" /></div>
         <h2 style="margin:0;font-size:18px;">SupplyBridge Order Confirmation</h2>
         <p style="margin:4px 0 0;font-size:12px;color:#94a3b8;">Order #${params.orderNumber}</p>
       </div>
@@ -57,7 +57,7 @@ export async function sendOrderConfirmationEmail(params: {
         </table>
         ${trackingBlock}
         <p style="font-size:12px;color:#64748b;margin-top:24px;">
-          Need help? Reply to this email or visit <a href="https://patmus-quays.vercel.app/shop">patmus-quays.vercel.app/shop</a>.
+          Need help? Reply to this email or visit <a href="https://patmusquays.com/shop">patmusquays.com/shop</a>.
         </p>
       </div>
     </div>
@@ -118,7 +118,7 @@ export async function sendWholesalerDispatchEmail(params: {
 
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-      <div style="background:#0f172a;color:#ffffff;padding:20px 24px;">
+      <div style="background:#0B2239;color:#ffffff;padding:20px 24px;border-bottom:3px solid #C29545;"><div style="display:inline-block;background:#F5F4F0;padding:6px 12px;border-radius:8px;margin-bottom:10px;"><img src="https://patmusquays.com/brand/patmus-quays-sig.png" alt="Patmus Quays Ltd" width="120" style="display:block;border:0;height:auto;" /></div>
         <h2 style="margin:0;font-size:18px;">New Wholesale Order Ready for Dispatch</h2>
         <p style="margin:4px 0 0;font-size:12px;color:#94a3b8;">Order #${params.orderNumber} • SupplyBridge Fulfillment</p>
       </div>
@@ -141,7 +141,7 @@ export async function sendWholesalerDispatchEmail(params: {
         </table>
         ${labelSection}
         <p style="font-size:12px;color:#64748b;margin-top:20px;">
-          Manage stock and dispatch status anytime in your <a href="https://patmus-quays.vercel.app/dashboard">SupplyBridge Wholesaler Portal</a>.
+          Manage stock and dispatch status anytime in your <a href="https://patmusquays.com/dashboard">SupplyBridge Wholesaler Portal</a>.
         </p>
       </div>
     </div>
@@ -198,7 +198,7 @@ export async function sendCustomerTrackingEmail(params: {
 
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-      <div style="background:#0f172a;color:#ffffff;padding:20px 24px;">
+      <div style="background:#0B2239;color:#ffffff;padding:20px 24px;border-bottom:3px solid #C29545;"><div style="display:inline-block;background:#F5F4F0;padding:6px 12px;border-radius:8px;margin-bottom:10px;"><img src="https://patmusquays.com/brand/patmus-quays-sig.png" alt="Patmus Quays Ltd" width="120" style="display:block;border:0;height:auto;" /></div>
         <h2 style="margin:0;font-size:18px;">Your SupplyBridge Order Has Dispatched</h2>
         <p style="margin:4px 0 0;font-size:12px;color:#94a3b8;">Order #${params.orderNumber} • ${params.carrier}</p>
       </div>
@@ -225,11 +225,11 @@ export async function sendCustomerTrackingEmail(params: {
         </table>
         <div style="margin:16px 0;padding:14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">
           <strong style="color:#15803d;display:block;margin-bottom:6px;">Live Shipment Tracking</strong>
-          <a href="https://patmus-quays.vercel.app/track" style="display:inline-block;background:#16a34a;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold;margin-right:8px;margin-top:4px;">Track Your Order Live</a>
+          <a href="https://patmusquays.com/track" style="display:inline-block;background:#16a34a;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold;margin-right:8px;margin-top:4px;">Track Your Order Live</a>
           ${trackingLink}
         </div>
         <p style="font-size:12px;color:#64748b;margin-top:20px;">
-          Questions about your delivery? Reply to this email or visit <a href="https://patmus-quays.vercel.app/shop">patmus-quays.vercel.app/shop</a>.
+          Questions about your delivery? Reply to this email or visit <a href="https://patmusquays.com/shop">patmusquays.com/shop</a>.
         </p>
       </div>
     </div>
@@ -283,10 +283,10 @@ export async function sendWelcomeEmail(params: {
       ? "Retailer / Dropship Partner"
       : "SupplyBridge Member";
 
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://patmus-quays.vercel.app").replace(/\/$/, "");
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://patmusquays.com").replace(/\/$/, "");
 
   const html = `<div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:#0f172a;color:#fff;padding:22px 24px;">
+    <div style="background:#0B2239;color:#fff;padding:22px 24px;border-bottom:3px solid #C29545;"><div style="display:inline-block;background:#F5F4F0;padding:6px 12px;border-radius:8px;margin-bottom:10px;"><img src="https://patmusquays.com/brand/patmus-quays-sig.png" alt="Patmus Quays Ltd" width="120" style="display:block;border:0;height:auto;" /></div>
       <h2 style="margin:0;font-size:19px;">Welcome to SupplyBridge</h2>
       <p style="margin:4px 0 0;font-size:12px;color:#94a3b8;">Patmus Quays B2B2C Distribution Infrastructure • ${roleLabel}</p>
     </div>

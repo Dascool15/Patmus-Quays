@@ -698,12 +698,16 @@ export default function MarketplacePlatform({ currentUser }: Props) {
     <div className="min-h-screen flex flex-col">
       <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 max-h-[calc(100vh-5rem)] overflow-y-auto z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-lg">
-              SB
-            </div>
+          <div className="flex items-center gap-3">
+            <a href="/" className="bg-[#F5F4F0] px-2 py-1 rounded-lg border border-[#C29545]/60 shadow-sm flex items-center shrink-0">
+              <img
+                src="/brand/patmus-quays-icon-512.png"
+                alt="Patmus Quays"
+                className="h-7 w-7 object-contain"
+              />
+            </a>
             <div>
-              <span className="font-bold text-lg tracking-tight">SupplyBridge</span>
+              <span className="font-bold text-lg tracking-tight">Patmus Quays</span>
               <span
                 className={`hidden sm:inline-block ml-2 text-xs px-2 py-0.5 rounded-full ${
                   dbConnected
