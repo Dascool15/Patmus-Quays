@@ -64,22 +64,45 @@ export async function POST(req: NextRequest) {
       ? await verifyUkCompaniesHouse(String(companiesHouseNumber))
       : { checked: false, active: false, summary: `Global KYB Review (${jurisdiction})` };
 
+    const normalizedEmail = String(email).trim().toLowerCase();
     const adminSupabase = createAdminSupabaseClient();
     const { data: existingProfile } = await adminSupabase
       .from("profiles")
       .select("id")
-      .eq("email", String(email).trim().toLowerCase())
+      .eq("email", normalizedEmail)
       .maybeSingle();
 
     if (existingProfile?.id) {
       await adminSupabase
         .from("profiles")
         .update({
+          full_name: String(contactName).trim(),
           company_name: String(companyName).trim(),
           role: "wholesaler",
           kyb_verified: false,
         })
         .eq("id", existingProfile.id);
+    } else {
+      const { data: createdAuth } = await adminSupabase.auth.admin.createUser({
+        email: normalizedEmail,
+        email_confirm: true,
+        user_metadata: {
+          full_name: String(contactName).trim(),
+          company_name: String(companyName).trim(),
+          role: "wholesaler",
+        },
+      });
+      const newUserId = createdAuth?.user?.id;
+      if (newUserId) {
+        await adminSupabase.from("profiles").upsert({
+          id: newUserId,
+          email: normalizedEmail,
+          full_name: String(contactName).trim(),
+          company_name: String(companyName).trim(),
+          role: "wholesaler",
+          kyb_verified: false,
+        });
+      }
     }
 
     const apiKey = process.env.RESEND_API_KEY;
@@ -96,7 +119,7 @@ export async function POST(req: NextRequest) {
           from: fromEmail,
           to: [String(email).trim()],
           subject: `Wholesaler Application Received — SupplyBridge (${companyName})`,
-          html: `<div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;"><div style="background:#0f172a;color:#fff;padding:20px 24px;"><h2 style="margin:0;font-size:18px;">SupplyBridge Supplier Onboarding</h2><p style="margin:4px 0 0;font-size:12px;color:#94a3b8;">Jurisdiction: ${jurisdiction} • KYB Review Queued</p></div><div style="padding:24px;"><p>Hi <strong>${contactName}</strong>,</p><p>Thank you for applying to supply inventory on <strong>SupplyBridge</strong> on behalf of <strong>${companyName}</strong> (${jurisdiction}).</p><p>Our compliance team is reviewing your credentials (${companiesHouseNumber || "Pending Reg #"}) and dispatch hub (${warehouseLocation || "Primary Hub"}).</p><p style="margin:16px 0;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;"><strong>Next Step:</strong> <a href="https://patmus-quays.vercel.app/signup">Create your Wholesaler account</a> now to stage your product feed using our Qwen AI Catalogue Builder while we complete KYB verification.</p></div></div>`,
+          html: `<div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;"><div style="background:#0f172a;color:#fff;padding:20px 24px;"><h2 style="margin:0;font-size:18px;">SupplyBridge Supplier Onboarding</h2><p style="margin:4px 0 0;font-size:12px;color:#94a3b8;">Jurisdiction: ${jurisdiction} • KYB Review Queued</p></div><div style="padding:24px;"><p>Hi <strong>${contactName}</strong>,</p><p>Thank you for applying to supply inventory on <strong>SupplyBridge</strong> on behalf of <strong>${companyName}</strong> (${jurisdiction}).</p><p>Our compliance team is reviewing your credentials (${companiesHouseNumber || "Pending Reg #"}) and dispatch hub (${warehouseLocation || "Primary Hub"}).</p><p style="margin:16px 0;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;"><strong>Next Step:</strong> <a href="https://www.patmusquays.co.uk/signup">Create your Wholesaler account</a> now to stage your product feed using our Qwen AI Catalogue Builder while we complete KYB verification.</p></div></div>`,
         }),
       }).catch(() => {});
 
