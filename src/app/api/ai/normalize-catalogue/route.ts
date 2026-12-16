@@ -2,6 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/supabase/server";
 import { sendSlackAlert } from "@/lib/slack";
 
+function resolveFallbackProductImage(category: string, title: string): string {
+  const hay = `${category} ${title}`.toLowerCase();
+  if (/(coat|jacket|wool|outerwear|apparel|fashion|knit|dress|shirt|blazer)/.test(hay)) {
+    return "https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=900&q=80";
+  }
+  if (/(watch|jewel|bag|leather|accessory|wallet|sunglass)/.test(hay)) {
+    return "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=80";
+  }
+  if (/(electronic|printer|monitor|audio|headphone|laptop|usb|tech|smart)/.test(hay)) {
+    return "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=80";
+  }
+  if (/(home|kitchen|living|coffee|lamp|decor|furniture|ceramic)/.test(hay)) {
+    return "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=900&q=80";
+  }
+  return "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=900&q=80";
+}
+
 function resolveDashscopeUrl() {
   const raw = (process.env.DASHSCOPE_BASE_URL || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1").trim().replace(/\/+$/, "");
   if (raw.endsWith("/compatible-mode/v1")) return raw;
@@ -95,7 +112,7 @@ Each object in "products" MUST use these exact keys:
 - "msrp": number (numeric GBP recommended retail price, typically 1.35x-1.6x wholesale_price if not stated)
 - "stock": integer (available units; default to 100 if unspecified)
 - "origin_warehouse": string (use "${originWarehouse}" unless a specific UK hub is mentioned)
-- "description": string (concise 1-2 sentence merchandising description highlighting key specs and commercial value)
+- "description": string (concise 1-2 sentence consumer-facing retail product description highlighting materials, craftsmanship, and buyer benefits; NEVER mention wholesale cost, profit margin, or reseller value)
 - "image_url": string or null (extract any http/https product photo URL from the supplier row if present, otherwise null)
 - "compliance_status": string ("cleared" or "review_required" — flag "review_required" for branded trademarked goods needing IP authorization, lithium batteries/mains electronics needing UKCA/CE/WEEE docs, cosmetics/ingestibles, or restricted items)
 - "compliance_note": string (brief UK compliance note, e.g. "UKCA/WEEE check recommended" or "Standard general merchandise — cleared")`;
@@ -207,7 +224,7 @@ Each object in "products" MUST use these exact keys:
         default_logistics_partner: logisticsPartner,
         is_active: isActive,
         description: String(item.description || "").trim(),
-        image_url: typeof item.image_url === "string" && /^https?:\/\//i.test(item.image_url.trim()) ? item.image_url.trim() : null,
+        image_url: typeof item.image_url === "string" && /^https?:\/\//i.test(item.image_url.trim()) ? item.image_url.trim() : resolveFallbackProductImage(String(item.category || ""), title),
       };
     });
 
