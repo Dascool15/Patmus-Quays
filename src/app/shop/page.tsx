@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
-import { ShoppingBag, ArrowLeft, CheckCircle2, Truck, ShieldCheck } from "lucide-react";
+import { ShoppingBag, CheckCircle2, Truck, ShieldCheck, Search, Sparkles, Package, Clock, SlidersHorizontal, X, ArrowRight } from "lucide-react";
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "");
 
@@ -49,6 +49,9 @@ function GuestCardForm({ clientSecret, onSuccess }: { clientSecret: string; onSu
 export default function PublicShopPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All");
+  const [sortBy, setSortBy] = useState<"featured" | "price_asc" | "price_desc">("featured");
   const [selected, setSelected] = useState<any | null>(null);
   const [qty, setQty] = useState(1);
   const [address, setAddress] = useState({
@@ -106,6 +109,24 @@ export default function PublicShopPage() {
     loadStorefront();
   }, []);
 
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p) => { if (p.category && String(p.category).trim()) set.add(String(p.category).trim()); });
+    return ["All", ...Array.from(set)];
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = products.filter((p) => {
+      const matchesCat = activeCategory === "All" || (p.category || "Catalog") === activeCategory;
+      const matchesQuery = !q || [p.title, p.description, p.sku, p.category].some((v) => String(v || "").toLowerCase().includes(q));
+      return matchesCat && matchesQuery;
+    });
+    if (sortBy === "price_asc") return [...list].sort((a, b) => Number(a.retail_price || a.msrp || 0) - Number(b.retail_price || b.msrp || 0));
+    if (sortBy === "price_desc") return [...list].sort((a, b) => Number(b.retail_price || b.msrp || 0) - Number(a.retail_price || a.msrp || 0));
+    return list;
+  }, [products, activeCategory, searchQuery, sortBy]);
+
   const startCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
@@ -150,14 +171,14 @@ export default function PublicShopPage() {
         name: item.title || "SupplyBridge Verified Product",
         description: item.description || item.title || "Verified B2B2C storefront item",
         sku: item.sku || `SB-${String(item.id).slice(0, 8).toUpperCase()}`,
-        image: item.image_url || "https://patmus-quays.vercel.app/opengraph-image",
+        image: item.image_url || "https://www.patmusquays.co.uk/brand/patmus-quays-sig.png",
         brand: { "@type": "Brand", name: "SupplyBridge Verified" },
         offers: {
           "@type": "Offer",
           priceCurrency: "GBP",
           price: Number(item.retail_price || item.msrp || item.wholesale_price || 0).toFixed(2),
           availability: Number(item.stock || 0) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-          url: "https://patmus-quays.vercel.app/shop",
+          url: "https://www.patmusquays.co.uk/shop",
         },
       },
     })),
@@ -197,47 +218,110 @@ export default function PublicShopPage() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="mb-8">
-          <h1 className="text-3xl font-extrabold text-slate-900">Shop Direct — No Account Required</h1>
-          <p className="text-slate-600 mt-1">Instant guest checkout with tracked Shippo courier dispatch.</p>
+      <section className="bg-slate-900 text-white border-b border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-8 space-y-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C29545]/15 border border-[#C29545]/40 text-[#E5C17B] text-xs font-semibold">
+              <Sparkles className="w-3.5 h-3.5" /> Direct-from-Warehouse Pricing • Zero Middleman Markup
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">Curated Stock from Verified UK &amp; Global Suppliers.</h1>
+            <p className="text-slate-300 text-sm sm:text-base max-w-2xl">Instant guest checkout—no account required. Every order dispatches straight from KYB-verified hubs with automated Shippo tracking and Stripe buyer protection.</p>
+            <div className="pt-1 flex flex-wrap gap-3">
+              <a href="#catalog" className="inline-flex items-center gap-2 bg-[#C29545] hover:bg-[#b08438] text-slate-950 font-bold text-sm px-5 py-2.5 rounded-xl">Browse Live Catalog <ArrowRight className="w-4 h-4" /></a>
+              <Link href="/track" className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-sm px-4 py-2.5 rounded-xl"><Truck className="w-4 h-4 text-[#C29545]" /> Track Parcel</Link>
+            </div>
+          </div>
+          <div className="lg:col-span-4 space-y-2.5 text-xs">
+            <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-3.5 flex items-start gap-3"><Clock className="w-4 h-4 text-[#C29545] shrink-0 mt-0.5" /><div><p className="font-bold text-white">24–48h Hub Dispatch</p><p className="text-slate-400">Direct fulfilment from UK &amp; global warehouses.</p></div></div>
+            <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-3.5 flex items-start gap-3"><ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" /><div><p className="font-bold text-white">KYB-Verified Suppliers</p><p className="text-slate-400">Every wholesaler is vetted by Patmus Quays.</p></div></div>
+            <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-3.5 flex items-start gap-3"><Truck className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" /><div><p className="font-bold text-white">Live Shippo Tracking</p><p className="text-slate-400">Instant waybill &amp; email tracking on every order.</p></div></div>
+          </div>
+        </div>
+      </section>
+
+      <main id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <div className="flex flex-col md:flex-row gap-3 justify-between">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search products, categories, or SKU..." className="w-full pl-10 pr-8 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl" />
+              {searchQuery && <button onClick={() => setSearchQuery("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"><X className="w-4 h-4" /></button>}
+            </div>
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-slate-400" />
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as any)} className="text-xs sm:text-sm font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="featured">Sort: Featured &amp; Newest</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+              </select>
+            </div>
+          </div>
+          {categories.length > 1 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {categories.map((cat) => (
+                <button key={cat} onClick={() => setActiveCategory(cat)} className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap ${activeCategory === cat ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{cat}</button>
+              ))}
+            </div>
+          )}
         </div>
 
         {loading ? (
           <p className="text-slate-500">Loading catalog...</p>
-        ) : products.length === 0 ? (
-          <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center space-y-2">
-            <ShoppingBag className="w-8 h-8 text-slate-400 mx-auto" />
-            <p className="font-semibold text-slate-800">No in-stock products available yet</p>
-            <p className="text-sm text-slate-500">Log in as a Wholesaler in the workspace to publish catalog SKUs.</p>
+        ) : filteredProducts.length === 0 ? (
+          <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center space-y-2">
+            <ShoppingBag className="w-9 h-9 text-slate-400 mx-auto" />
+            <p className="font-bold text-slate-800">{products.length === 0 ? "No in-stock products available yet" : "No matching products found"}</p>
+            <p className="text-sm text-slate-500">{products.length === 0 ? "Verified wholesalers can publish live catalog SKUs from the workspace." : "Try clearing your search or selecting All categories."}</p>
+            {products.length > 0 && <button onClick={() => { setSearchQuery(""); setActiveCategory("All"); }} className="mt-2 bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-xl">Reset Filters</button>}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {products.map((p) => {
+            {filteredProducts.map((p) => {
               const price = Number(p.retail_price || p.msrp || p.wholesale_price || 0);
+              const compareMsrp = Number(p.msrp || 0);
+              const hasSaving = compareMsrp > price && price > 0;
+              const savingPct = hasSaving ? Math.round(((compareMsrp - price) / compareMsrp) * 100) : 0;
               return (
-                <div key={p.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between space-y-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="bg-slate-100 px-2.5 py-0.5 rounded-full font-medium">{p.category || "Catalog"}</span>
-                      <span>{p.stock} in stock</span>
+                <div key={p.id} className="group bg-white rounded-2xl border border-slate-200 hover:border-[#C29545] shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between">
+                  <div>
+                    <div className="relative h-48 bg-slate-100 flex items-center justify-center overflow-hidden border-b border-slate-100">
+                      {p.image_url ? (
+                        <img src={p.image_url} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      ) : (
+                        <div className="flex flex-col items-center text-slate-400 p-4 text-center">
+                          <Package className="w-9 h-9 mb-1.5" />
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{p.category || "Verified SKU"}</span>
+                        </div>
+                      )}
+                      <div className="absolute top-3 left-3 flex gap-1.5">
+                        <span className="bg-slate-900/90 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full">{p.category || "Catalog"}</span>
+                        {hasSaving && <span className="bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">Save {savingPct}%</span>}
+                      </div>
+                      <span className={`absolute top-3 right-3 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${Number(p.stock) <= 5 ? "bg-amber-100 text-amber-900" : "bg-white/90 text-slate-700"}`}>
+                        {Number(p.stock) <= 5 ? `Only ${p.stock} left` : `${p.stock} in stock`}
+                      </span>
                     </div>
-                    <h2 className="font-bold text-lg text-slate-900">{p.title}</h2>
-                    <p className="text-xs text-slate-500">SKU: {p.sku} · Ships from {p.origin_warehouse || "UK Hub"}</p>
+                    <div className="p-5 space-y-2">
+                      <h2 className="font-bold text-lg text-slate-900 leading-snug line-clamp-2">{p.title}</h2>
+                      {p.description && <p className="text-xs text-slate-600 line-clamp-2">{p.description}</p>}
+                      <p className="text-[11px] text-slate-500 flex items-center gap-1.5 pt-1">
+                        <Truck className="w-3.5 h-3.5 text-emerald-600" /> {p.origin_warehouse || "UK Hub"} • <span className="font-mono">{p.sku}</span>
+                      </p>
+                    </div>
                   </div>
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-xl font-extrabold text-slate-900">£{price.toFixed(2)}</span>
+                  <div className="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <div>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-2xl font-extrabold text-slate-900">£{price.toFixed(2)}</span>
+                        {hasSaving && <span className="text-xs text-slate-400 line-through">£{compareMsrp.toFixed(2)}</span>}
+                      </div>
+                      <span className="text-[10px] text-slate-500">Tracked courier dispatch</span>
+                    </div>
                     <button
-                      onClick={() => {
-                        setSelected(p);
-                        setQty(1);
-                        setClientSecret(null);
-                        setPaid(false);
-                        setErrorMsg(null);
-                      }}
-                      className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-xl"
+                      onClick={() => { setSelected(p); setQty(1); setClientSecret(null); setPaid(false); setErrorMsg(null); }}
+                      className="bg-slate-900 hover:bg-[#C29545] hover:text-slate-950 text-white text-sm font-bold px-4 py-2.5 rounded-xl transition"
                     >
-                      Buy as Guest
+                      Buy Now
                     </button>
                   </div>
                 </div>
