@@ -19,7 +19,7 @@ export async function sendOrderConfirmationEmail(params: {
     .replace(/^["']+|["']+$/g, "")
     .trim();
   const validFormat = /^([^<>]+<[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+>|[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+)$/.test(cleanedFrom);
-  const fromEmail = validFormat ? cleanedFrom : "SupplyBridge Orders <orders@updates.patmusquays.com>";
+  const fromEmail = validFormat ? cleanedFrom : "Orders <ops@.patmusquays.co.uk>";
 
   const trackingBlock = params.trackingNumber
     ? `<p style="margin:12px 0;padding:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">
@@ -57,7 +57,7 @@ export async function sendOrderConfirmationEmail(params: {
         </table>
         ${trackingBlock}
         <p style="font-size:12px;color:#64748b;margin-top:24px;">
-          Need help? Reply to this email or visit <a href="https://patmusquays.com/shop">patmusquays.com/shop</a>.
+          Need help? Reply to this email or visit <a href="https://patmusquays.co.uk/shop">patmusquays.co.uk/shop</a>.
         </p>
       </div>
     </div>
@@ -108,7 +108,7 @@ export async function sendWholesalerDispatchEmail(params: {
     .replace(/^["']+|["']+$/g, "")
     .trim();
   const validFormat = /^([^<>]+<[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+>|[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+)$/.test(cleanedFrom);
-  const fromEmail = validFormat ? cleanedFrom : "SupplyBridge Dispatch <orders@updates.patmusquays.com>";
+  const fromEmail = validFormat ? cleanedFrom : "SupplyBridge Dispatch <ops@patmusquays.co.uk>";
 
   const labelSection = params.labelUrl
     ? `<p style="margin:14px 0;"><a href="${params.labelUrl}" style="display:inline-block;background:#2563eb;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold;">Download Shippo Waybill PDF (${params.trackingNumber || "Label"})</a></p>`
@@ -141,7 +141,7 @@ export async function sendWholesalerDispatchEmail(params: {
         </table>
         ${labelSection}
         <p style="font-size:12px;color:#64748b;margin-top:20px;">
-          Manage stock and dispatch status anytime in your <a href="https://patmusquays.com/dashboard">SupplyBridge Wholesaler Portal</a>.
+          Manage stock and dispatch status anytime in your <a href="https://patmusquays.co.uk/dashboard">SupplyBridge Wholesaler Portal</a>.
         </p>
       </div>
     </div>
