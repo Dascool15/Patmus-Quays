@@ -171,11 +171,19 @@ export default function PublicShopPage() {
       />
       <header className="bg-slate-900 text-white border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 text-sm text-slate-300 hover:text-white">
-            <ArrowLeft className="w-4 h-4" />
-            SupplyBridge Home
+          <Link href="/" className="flex items-center gap-3">
+            <div className="bg-[#F5F4F0] px-2.5 py-1 rounded-lg border border-[#C29545]/60 shadow-sm flex items-center">
+              <img
+                src="/brand/patmus-quays-sig.png"
+                alt="Patmus Quays"
+                className="h-8 w-auto object-contain"
+              />
+            </div>
+            <div className="hidden sm:block border-l border-slate-700 pl-3">
+              <span className="font-bold text-base tracking-tight block leading-none">Patmus Quays</span>
+              <span className="text-[11px] text-[#C29545] font-medium">SupplyBridge Public Storefront</span>
+            </div>
           </Link>
-          <span className="font-bold text-lg">Public Storefront</span>
           <div className="flex items-center gap-3">
             <Link href="/track" className="text-xs font-semibold text-slate-200 hover:text-white">Track Order</Link>
             <Link href="/apply/seller" className="hidden md:inline text-xs font-semibold text-emerald-300 hover:text-emerald-200">Sell on SupplyBridge</Link>

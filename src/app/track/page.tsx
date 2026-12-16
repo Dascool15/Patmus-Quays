@@ -45,9 +45,25 @@ export default function OrderTrackingPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <header className="bg-slate-900 text-white border-b border-slate-800">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link href="/shop" className="flex items-center gap-2 text-sm text-slate-300 hover:text-white"><ArrowLeft className="w-4 h-4" /> Back to Storefront</Link>
-          <span className="font-bold text-base">SupplyBridge Parcel Tracking</span>
-          <Link href="/" className="text-xs text-slate-300 hover:text-white font-medium">Home</Link>
+          <Link href="/" className="flex items-center gap-3">
+            <div className="bg-[#F5F4F0] px-2.5 py-1 rounded-lg border border-[#C29545]/60 shadow-sm flex items-center">
+              <img
+                src="/brand/patmus-quays-sig.png"
+                alt="Patmus Quays"
+                className="h-8 w-auto object-contain"
+              />
+            </div>
+            <div className="hidden sm:block border-l border-slate-700 pl-3">
+              <span className="font-bold text-base tracking-tight block leading-none">Patmus Quays</span>
+              <span className="text-[11px] text-[#C29545] font-medium">SupplyBridge Parcel Tracking</span>
+            </div>
+          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/shop" className="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white font-medium">
+              <ArrowLeft className="w-3.5 h-3.5" /> Storefront
+            </Link>
+            <Link href="/" className="text-xs text-slate-300 hover:text-white font-medium">Home</Link>
+          </div>
         </div>
       </header>
       <main className="flex-1 max-w-3xl w-full mx-auto px-4 py-12 space-y-8">
