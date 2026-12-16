@@ -80,9 +80,25 @@ export default function WholesalerApplyPage() {
     <div className="min-h-screen bg-slate-50">
       <header className="bg-slate-900 text-white border-b border-slate-800">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 text-sm text-slate-300 hover:text-white"><ArrowLeft className="w-4 h-4" /> SupplyBridge Home</Link>
-          <span className="font-bold text-base">Wholesaler Partner Recruitment</span>
-          <Link href="/login" className="text-xs bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded-lg font-semibold">Partner Login</Link>
+          <Link href="/" className="flex items-center gap-3">
+            <div className="bg-[#F5F4F0] px-2.5 py-1 rounded-lg border border-[#C29545]/60 shadow-sm flex items-center">
+              <img
+                src="/brand/patmus-quays-sig.png"
+                alt="Patmus Quays"
+                className="h-8 w-auto object-contain"
+              />
+            </div>
+            <div className="hidden sm:block border-l border-slate-700 pl-3">
+              <span className="font-bold text-base tracking-tight block leading-none">Patmus Quays</span>
+              <span className="text-[11px] text-[#C29545] font-medium">SupplyBridge Wholesaler Portal</span>
+            </div>
+          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/" className="hidden md:inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white">
+              <ArrowLeft className="w-3.5 h-3.5" /> Home
+            </Link>
+            <Link href="/login" className="text-xs bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded-lg font-semibold">Partner Login</Link>
+          </div>
         </div>
       </header>
 
