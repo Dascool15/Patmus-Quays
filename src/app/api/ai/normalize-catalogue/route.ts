@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     const baseUrl = resolveDashscopeUrl();
-    const preferredModel = (process.env.QWEN_MODEL || "qwen3.5-plus").trim();
+    const preferredModel = (process.env.QWEN_MODEL || "qwen4-max").trim();
 
     // Auto-discover exact model IDs enabled on TokenPlan / Workspace
     let discoveredModels: string[] = [];
@@ -73,6 +73,8 @@ export async function POST(req: NextRequest) {
       new Set([
         preferredModel,
         ...discoveredModels,
+        "qwen4-max",
+        "qwen4-plus",
         "qwen3.5-plus",
         "qwen3-coder-next",
         "qwen3-coder-plus",
