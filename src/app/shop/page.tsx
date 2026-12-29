@@ -99,7 +99,7 @@ export default function PublicShopPage() {
           return {
             ...p,
             seller_id: override?.seller_id || p.wholesaler_id,
-            retail_price: override?.retail_price != null ? Number(override.retail_price) : Number(p.msrp),
+            retail_price: override?.retail_price != null ? Number(override.retail_price) : Number(p.retail_price_gbp),
           };
         });
 
