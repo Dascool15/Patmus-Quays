@@ -1438,14 +1438,17 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                         />
                         <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                           <div>
-                            <span className="text-xs bg-emerald-50 text-emerald-700 font-semibold px-2.5 py-1 rounded-full">
-                              Save £{(p.msrp - price).toFixed(2)} off MSRP
+                            <span className={p.msrp > price && (
+  <span className="...">
+    Save £{(p.msrp - price).toFixed(2)} off MSRP
+  </span>
+)}
                             </span>
                             <h3 className="font-bold text-lg text-slate-900 mt-2">
                               {p.title}
                             </h3>
                             <p className="text-xs text-slate-500 mt-1">
-                              Dispatched via {p.logisticsPartner}
+                              Dispatched via {p.logisticsPartner || "Verified UK Courier"}
                             </p>
                           </div>
 
