@@ -508,7 +508,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
           sku: row.sku,
           title: row.title,
           category: parsedItems[idx]?.category || "Trending Catalogue",
-          wholesalePrice: Number(row.wholesale_price),
+          wholesalePrice: Number(Number(row.wholesale_price_gbp ?? row.wholesale_price ?? 0),
           msrp: Number(row.msrp),
           stock: Number(row.stock),
           originWarehouse: row.origin_warehouse || "Birmingham Hub #2",
