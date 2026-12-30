@@ -1494,7 +1494,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                       </p>
                     </div>
                     <span className="font-bold text-blue-700">
-                      £{(retailPrices[selectedProduct.id] || selectedProduct.msrp).toFixed(2)}
+                      £{((retailPrices[selectedProduct.id] || selectedProduct.msrp) + 4.5).toFixed(2)}
                     </span>
                   </div>
 
