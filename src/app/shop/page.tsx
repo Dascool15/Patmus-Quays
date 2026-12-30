@@ -312,7 +312,7 @@ export default function PublicShopPage() {
                   <div className="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between">
                     <div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-extrabold text-slate-900">£{price.toFixed(2)}</span>
+                        <span className="text-2xl font-extrabold text-slate-900">£{(price + 4.5).toFixed(2)}</span>
                         {hasSaving && <span className="text-xs text-slate-400 line-through">£{compareMsrp.toFixed(2)}</span>}
                       </div>
                       <span className="text-[10px] text-slate-500">Tracked courier dispatch</span>
