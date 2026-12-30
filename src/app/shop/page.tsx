@@ -315,7 +315,7 @@ export default function PublicShopPage() {
                         <span className="text-2xl font-extrabold text-slate-900">£{(price + 4.5).toFixed(2)}</span>
                         {hasSaving && <span className="text-xs text-slate-400 line-through">£{compareMsrp.toFixed(2)}</span>}
                       </div>
-                      <span className="text-[10px] text-slate-500">Tracked courier dispatch</span>
+                      <span className="text-[10px] text-slate-500">Includes £4.50 tracked UK courier</span>
                     </div>
                     <button
                       onClick={() => { setSelected(p); setQty(1); setClientSecret(null); setPaid(false); setErrorMsg(null); }}
