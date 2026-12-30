@@ -1457,7 +1457,7 @@ export default function MarketplacePlatform({ currentUser }: Props) {
                                 £{p.msrp.toFixed(2)}
                               </span>
                               <span className="text-xl font-bold text-slate-900">
-                                £{price.toFixed(2)}
+                                £{(price + 4.5).toFixed(2)}
                               </span>
                             </div>
                             <button
