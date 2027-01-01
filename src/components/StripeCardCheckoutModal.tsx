@@ -80,7 +80,8 @@ function CardPaymentForm({ orderNumber, amount, onSuccess, onClose }: CardFormPr
         <button
           type="button"
           onClick={onClose}
-          disabled={submitting}
+          !waiverAccepted
+        disabled={submitting}
           className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
         >
           Cancel
