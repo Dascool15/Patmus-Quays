@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
-import { ShoppingBag, CheckCircle2, Truck, ShieldCheck, Search, Sparkles, Package, Clock, SlidersHorizontal, X, ArrowRight } from "lucide-react";
+import { ShoppingBag, CheckCircle2, Truck, ShieldCheck, Search, Sparkles, Package, Clock, SlidersHorizontal, X, ArrowRight, Download } from "lucide-react";
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "");
 
@@ -119,7 +119,7 @@ export default function PublicShopPage() {
     const q = searchQuery.trim().toLowerCase();
     const list = products.filter((p) => {
       const matchesCat = activeCategory === "All" || (p.category || "Catalog") === activeCategory;
-      const matchesQuery = !q || [p.title, p.description, p.sku, p.category].some((v) => String(v || "").toLowerCase().includes(q));
+      const matchesQuery = !q || [p.title, p.description, p.sku, p.external_sku, p.category].some((v) => String(v || "").toLowerCase().includes(q));
       return matchesCat && matchesQuery;
     });
     if (sortBy === "price_asc") return [...list].sort((a, b) => Number(a.retail_price || a.msrp || 0) - Number(b.retail_price || b.msrp || 0));
@@ -132,6 +132,7 @@ export default function PublicShopPage() {
     if (!selected) return;
     setSubmitting(true);
     setErrorMsg(null);
+    const isDigital = Boolean(selected.is_digital);
     const res = await fetch("/api/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -142,9 +143,11 @@ export default function PublicShopPage() {
         productTitle: selected.title,
         quantity: qty,
         retailPrice: Number(selected.retail_price || selected.msrp || selected.wholesale_price),
-        wholesalePrice: Number(selected.wholesale_price),
+        wholesalePrice: Number(selected.wholesale_price || 0),
         paymentMethod: "card",
-        deliveryAddress: address,
+        deliveryAddress: isDigital ? { fullName: address.fullName, email: address.email } : address,
+        isDigital,
+        downloadUrl: selected.download_url || null,
       }),
     });
     const json = await res.json();
@@ -170,7 +173,7 @@ export default function PublicShopPage() {
         "@type": "Product",
         name: item.title || "SupplyBridge Verified Product",
         description: item.description || item.title || "Verified B2B2C storefront item",
-        sku: item.sku || `SB-${String(item.id).slice(0, 8).toUpperCase()}`,
+        sku: item.sku || item.external_sku || `SB-${String(item.id).slice(0, 8).toUpperCase()}`,
         image: item.image_url || "https://www.patmusquays.co.uk/brand/patmus-quays-sig.png",
         brand: { "@type": "Brand", name: "SupplyBridge Verified" },
         offers: {
@@ -277,7 +280,9 @@ export default function PublicShopPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredProducts.map((p) => {
+              const isDigital = Boolean(p.is_digital);
               const price = Number(p.retail_price || p.msrp || p.wholesale_price || 0);
+              const displayPrice = isDigital ? price : price + 4.5;
               const compareMsrp = Number(p.msrp || 0);
               const hasSaving = compareMsrp > price && price > 0;
               const savingPct = hasSaving ? Math.round(((compareMsrp - price) / compareMsrp) * 100) : 0;
@@ -294,7 +299,7 @@ export default function PublicShopPage() {
                         </div>
                       )}
                       <div className="absolute top-3 left-3 flex gap-1.5">
-                        <span className="bg-slate-900/90 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full">{p.category || "Catalog"}</span>
+                        <span className="bg-slate-900/90 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full">{p.category || (isDigital ? "Digital Plan" : "Catalog")}</span>
                         {hasSaving && <span className="bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">Save {savingPct}%</span>}
                       </div>
                       <span className={`absolute top-3 right-3 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${Number(p.stock) <= 5 ? "bg-amber-100 text-amber-900" : "bg-white/90 text-slate-700"}`}>
@@ -305,17 +310,24 @@ export default function PublicShopPage() {
                       <h2 className="font-bold text-lg text-slate-900 leading-snug line-clamp-2">{p.title}</h2>
                       {p.description && <p className="text-xs text-slate-600 line-clamp-2">{p.description}</p>}
                       <p className="text-[11px] text-slate-500 flex items-center gap-1.5 pt-1">
-                        <Truck className="w-3.5 h-3.5 text-emerald-600" /> {p.origin_warehouse || "UK Hub"} • <span className="font-mono">{p.sku}</span>
+                        {isDigital ? (
+                          <Download className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Truck className="w-3.5 h-3.5 text-emerald-600" />
+                        )}
+                        {isDigital ? "Digital Download • Instant Delivery" : p.origin_warehouse || "UK Hub"} • <span className="font-mono">{p.sku || p.external_sku}</span>
                       </p>
                     </div>
                   </div>
                   <div className="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between">
                     <div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-extrabold text-slate-900">£{(price + 4.5).toFixed(2)}</span>
+                        <span className="text-2xl font-extrabold text-slate-900">£{displayPrice.toFixed(2)}</span>
                         {hasSaving && <span className="text-xs text-slate-400 line-through">£{compareMsrp.toFixed(2)}</span>}
                       </div>
-                      <span className="text-[10px] text-slate-500">Includes £4.50 tracked UK courier</span>
+                      <span className="text-[10px] text-slate-500">
+                        {isDigital ? "Instant digital PDF/ZIP download" : "Includes £4.50 tracked UK courier"}
+                      </span>
                     </div>
                     <button
                       onClick={() => { setSelected(p); setQty(1); setClientSecret(null); setPaid(false); setErrorMsg(null); }}
@@ -339,14 +351,25 @@ export default function PublicShopPage() {
               </div>
 
               {paid ? (
-                <div className="p-5 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2 text-center">
+                <div className="p-5 bg-emerald-50 border border-emerald-200 rounded-xl space-y-3 text-center">
                   <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
                   <h4 className="font-bold text-emerald-900 text-lg">Order Confirmed!</h4>
                   <p className="text-sm text-emerald-800">Receipt sent to <strong>{address.email}</strong></p>
-                  {tracking && (
-                    <p className="text-xs font-mono bg-white px-3 py-1.5 rounded border border-emerald-200 inline-flex items-center gap-1.5">
-                      <Truck className="w-3.5 h-3.5" /> Tracking: {tracking}
-                    </p>
+                  {selected.is_digital && selected.download_url ? (
+                    <a
+                      href={selected.download_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm px-4 py-2.5 rounded-xl"
+                    >
+                      <Download className="w-4 h-4" /> Download Architectural Set (.zip)
+                    </a>
+                  ) : (
+                    tracking && (
+                      <p className="text-xs font-mono bg-white px-3 py-1.5 rounded border border-emerald-200 inline-flex items-center gap-1.5">
+                        <Truck className="w-3.5 h-3.5" /> Tracking: {tracking}
+                      </p>
+                    )
                   )}
                 </div>
               ) : (
@@ -356,48 +379,57 @@ export default function PublicShopPage() {
                       <input required placeholder="Full Name" value={address.fullName} onChange={(e) => setAddress({ ...address, fullName: e.target.value })} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
                       <input required type="email" placeholder="Email for Receipt" value={address.email} onChange={(e) => setAddress({ ...address, email: e.target.value })} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
                     </div>
-                    <input required placeholder="Street Address" value={address.street1} onChange={(e) => setAddress({ ...address, street1: e.target.value })} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-                    <div className="grid grid-cols-3 gap-3">
-                      <input required placeholder="City" value={address.city} onChange={(e) => setAddress({ ...address, city: e.target.value })} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-                      <input required placeholder="Postcode" value={address.postalCode} onChange={(e) => setAddress({ ...address, postalCode: e.target.value })} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-                      <input type="number" min={1} max={selected.stock} value={qty} onChange={(e) => setQty(Number(e.target.value))} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-                    </div>
+                    {!selected.is_digital && (
+                      <>
+                        <input required placeholder="Street Address" value={address.street1} onChange={(e) => setAddress({ ...address, street1: e.target.value })} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                        <div className="grid grid-cols-3 gap-3">
+                          <input required placeholder="City" value={address.city} onChange={(e) => setAddress({ ...address, city: e.target.value })} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                          <input required placeholder="Postcode" value={address.postalCode} onChange={(e) => setAddress({ ...address, postalCode: e.target.value })} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                          <input type="number" min={1} max={selected.stock} value={qty} onChange={(e) => setQty(Number(e.target.value))} className="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                        </div>
+                      </>
+                    )}
                     {errorMsg && <p className="text-xs text-red-600">{errorMsg}</p>}
                     {!clientSecret && (
                       <button type="submit" disabled={submitting} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl disabled:opacity-50">
-                        {submitting ? "Preparing Shipment & Payment..." : "Continue to Card Payment"}
+                        {submitting ? (selected.is_digital ? "Preparing Payment..." : "Preparing Shipment & Payment...") : "Continue to Card Payment"}
                       </button>
                     )}
                   </form>
 
                   {clientSecret && (
                     <Elements stripe={stripePromise} options={{ clientSecret }}>
-                      <GuestCardForm clientSecret={clientSecret} onSuccess={async (paymentIntentId: string) => {
-    try {
-      await fetch("/api/orders/confirm", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          paymentIntentId,
-          guestEmail: address.email,
-          productTitle: selected?.title,
-          quantity: qty,
-          totalAmount: Number(selected?.retail_price || selected?.msrp || selected?.wholesale_price || 0) * qty,
-          trackingNumber: tracking,
-          shippingAddress: address,
-        }),
-      });
-    } catch (e) {
-      console.error("Receipt confirmation trigger error:", e);
-    }
-    setPaid(true);
-  }} />
+                      <GuestCardForm
+                        clientSecret={clientSecret}
+                        onSuccess={async (paymentIntentId: string) => {
+                          try {
+                            await fetch("/api/orders/confirm", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                paymentIntentId,
+                                guestEmail: address.email,
+                                productTitle: selected?.title,
+                                quantity: qty,
+                                totalAmount: Number(selected?.retail_price || selected?.msrp || selected?.wholesale_price || 0) * qty,
+                                trackingNumber: tracking,
+                                shippingAddress: selected?.is_digital ? null : address,
+                                isDigital: Boolean(selected?.is_digital),
+                                downloadUrl: selected?.download_url || null,
+                              }),
+                            });
+                          } catch (e) {
+                            console.error("Receipt confirmation trigger error:", e);
+                          }
+                          setPaid(true);
+                        }}
+                      />
                     </Elements>
                   )}
                 </>
               )}
               <div className="flex items-center justify-center gap-1.5 text-xs text-slate-400 pt-2">
-                <ShieldCheck className="w-4 h-4" /> Protected by Stripe & Shippo Automated Fulfillment
+                <ShieldCheck className="w-4 h-4" /> Protected by Stripe {selected.is_digital ? "Instant Digital Fulfillment" : "& Shippo Automated Fulfillment"}
               </div>
             </div>
           </div>
