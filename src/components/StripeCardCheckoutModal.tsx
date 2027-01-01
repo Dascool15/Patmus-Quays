@@ -19,6 +19,7 @@ interface CardFormProps {
 
 function CardPaymentForm({ orderNumber, amount, onSuccess, onClose }: CardFormProps) {
   const stripe = useStripe();
+  const [waiverAccepted, setWaiverAccepted] = useState(false);
   const elements = useElements();
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -64,7 +65,18 @@ function CardPaymentForm({ orderNumber, amount, onSuccess, onClose }: CardFormPr
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 shrink-0">
+      <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 shrink-0"><label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer mb-3">
+  <input
+    type="checkbox"
+    checked={waiverAccepted}
+    onChange={(e) => setWaiverAccepted(e.target.checked)}
+    className="mt-0.5 h-4 w-4 rounded border-slate-300"
+    required
+  />
+  <span>
+    I consent to immediate delivery of this digital architectural plan and acknowledge that I will lose my 14-day statutory right to cancel once the download begins. All digital plans are non-refundable once downloaded.
+  </span>
+</label>
         <button
           type="button"
           onClick={onClose}
