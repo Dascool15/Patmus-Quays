@@ -167,7 +167,8 @@ export async function POST(req: NextRequest) {
           sellerMarginCents: String(sellerMarginCents),
           trackingNumber,
           isDigital: String(isDigital),
-          downloadUrl: downloadUrl || "",
+        digitalWaiverAccepted: String(Boolean(body.digitalWaiverAccepted)),
+        digitalWaiverTimestamp: body.digitalWaiverAccepted ? new Date().toISOString() : "",
         },
       });
       paymentIntentId = paymentIntent.id;
