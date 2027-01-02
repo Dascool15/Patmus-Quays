@@ -47,7 +47,7 @@ function GuestCardForm({ clientSecret, onSuccess }: { clientSecret: string; onSu
         <span>
           I consent to immediate delivery of this digital architectural plan and acknowledge that I will lose my 14-day statutory right to cancel once the download begins. All digital plans are non-refundable once downloaded.
         </span>
-</label>
+/>
       
       <button
         type="submit"
