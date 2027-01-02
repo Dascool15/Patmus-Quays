@@ -80,7 +80,7 @@ function CardPaymentForm({ orderNumber, amount, onSuccess, onClose }: CardFormPr
         <button
           type="button"
           onClick={onClose}
-          !waiverAccepted
+          
         disabled={submitting}
           className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
         >
@@ -88,7 +88,7 @@ function CardPaymentForm({ orderNumber, amount, onSuccess, onClose }: CardFormPr
         </button>
         <button
           type="submit"
-          disabled={!stripe || submitting}
+          disabled={!stripe || !waiverAccepted || submitting}
           className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5"
         >
           <Lock className="w-3.5 h-3.5" />
