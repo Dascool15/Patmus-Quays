@@ -43,11 +43,11 @@ function GuestCardForm({ clientSecret, onSuccess }: { clientSecret: string; onSu
           onChange={(e) => setWaiverAccepted(e.target.checked)}
           className="mt-0.5 h-4 w-4 rounded border-slate-300"
           required
-        />
+        </label>
         <span>
           I consent to immediate delivery of this digital architectural plan and acknowledge that I will lose my 14-day statutory right to cancel once the download begins. All digital plans are non-refundable once downloaded.
         </span>
-
+</label>
       
       <button
         type="submit"
