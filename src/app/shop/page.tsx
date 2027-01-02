@@ -37,17 +37,18 @@ function GuestCardForm({ clientSecret, onSuccess }: { clientSecret: string; onSu
       </div>
       {err && <p className="text-xs text-red-600 font-medium">{err}</p>}
       <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer mb-3">
+        <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer mb-3">
         <input
           type="checkbox"
           checked={waiverAccepted}
           onChange={(e) => setWaiverAccepted(e.target.checked)}
           className="mt-0.5 h-4 w-4 rounded border-slate-300"
           required
-        </label>
+        />
         <span>
           I consent to immediate delivery of this digital architectural plan and acknowledge that I will lose my 14-day statutory right to cancel once the download begins. All digital plans are non-refundable once downloaded.
         </span>
-/>
+      </label>
       
       <button
         type="submit"
