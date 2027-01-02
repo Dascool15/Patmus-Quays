@@ -11,6 +11,7 @@ const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY 
 function GuestCardForm({ clientSecret, onSuccess }: { clientSecret: string; onSuccess: (paymentIntentId: string) => Promise<void> | void }) {
   const stripe = useStripe();
   const elements = useElements();
+  const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [paying, setPaying] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -35,9 +36,34 @@ function GuestCardForm({ clientSecret, onSuccess }: { clientSecret: string; onSu
         <CardElement options={{ hidePostalCode: true }} />
       </div>
       {err && <p className="text-xs text-red-600 font-medium">{err}</p>}
+      <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer mb-3">
+        <input
+          type="checkbox"
+          checked={waiverAccepted}
+          onChange={(e) => setWaiverAccepted(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300"
+          required
+        />
+        <span>
+          I consent to immediate delivery of this digital architectural plan and acknowledge that I will lose my 14-day statutory right to cancel once the download begins. All digital plans are non-refundable once downloaded.
+        </span>
+      </label>
+      <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer mb-3">
+     <input
+       type="checkbox"
+       checked={waiverAccepted}
+       onChange={(e) => setWaiverAccepted(e.target.checked)}
+       className="mt-0.5 h-4 w-4 rounded border-slate-300"
+       required
+     />
+     <span>
+       I consent to immediate delivery of this digital architectural plan and acknowledge that I will lose my 14-day statutory right to cancel once the download begins. All digital plans are non-refundable once downloaded.
+     </span>
+   </label>
       <button
         type="submit"
-        disabled={!stripe || paying}
+        
+        disabled={!stripe || !waiverAccepted || paying}
         className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl disabled:opacity-50"
       >
         {paying ? "Confirming Card Payment..." : "Complete Guest Payment"}
